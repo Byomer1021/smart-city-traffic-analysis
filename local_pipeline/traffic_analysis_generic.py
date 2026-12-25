@@ -21,6 +21,7 @@ import matplotlib.patches as mpatches
 from matplotlib.gridspec import GridSpec
 import seaborn as sns
 import warnings
+import glob
 import os
 import time
 import argparse
@@ -38,6 +39,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from config.city_config import CityConfig, get_city_config, load_config_from_json
+from local_pipeline import core
 from local_pipeline.generate_data import generate_trip_data, save_data
 
 COLORS = {
@@ -57,75 +59,61 @@ def slugify(name: str) -> str:
 # =============================================================================
 # ADIM 1: ETL
 # =============================================================================
-def etl_pipeline(input_path: str, config: CityConfig) -> pd.DataFrame:
-    """Config-agnostik ETL pipeline."""
+def find_trips(config: CityConfig, data: str = None, trips: int = 2_000_000) -> Path:
+    """Verilen yol ya da glob deseni. Verilmezse sentetik veri, yoksa üretilerek."""
+    if data:
+        path = Path(data) if Path(data).is_absolute() else ROOT_DIR / data
+        if not glob.glob(str(path)):
+            raise FileNotFoundError(f"Veri dosyası bulunamadı: {path}")
+        return path
+    folder = ROOT_DIR / "results" / slugify(config.name)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{slugify(config.name)}_trips.csv"
+    if not path.exists():
+        print(f"\n[!] Sentetik veri üretiliyor: {config.name}...")
+        save_data(generate_trip_data(config, num_trips=trips), folder, slugify(config.name))
+    return path
+
+
+def edge_threshold(args) -> int:
+    """--min-trips verilmediyse: gerçek, yıllık veride günde bir yolculuk. Sentetik veri bir yıl değildir, orada eşik yok."""
+    return args.min_trips or (core.MIN_TRIPS if args.data else 1)
+
+
+def load_trips(input_path, config: CityConfig):
+    """Ham veriyi parça parça okuyup saat kırılımlı yolculuk tablosuna indirger.
+
+    Kurallar local_pipeline/core.py içinde. Tablo eşiksizdir, bütün ölçüler ondan çıkar.
+    Döner: tablo ve {"raw": ham satır, "kept": temizlikten geçen satır}.
+    """
     print("=" * 70)
-    print(f"  ADIM 1: VERİ TEMİZLEME — {config.name}")
+    print(f"  ADIM 1: VERİ TEMİZLEME: {config.name}")
     print("=" * 70)
 
     t0 = time.time()
-    input_lower = str(input_path).lower()
-    if input_lower.endswith(".parquet"):
-        df = pd.read_parquet(input_path)
-        if "pickup_datetime" in df.columns:
-            df["pickup_datetime"] = pd.to_datetime(df["pickup_datetime"], errors="coerce")
-        if "dropoff_datetime" in df.columns:
-            df["dropoff_datetime"] = pd.to_datetime(df["dropoff_datetime"], errors="coerce")
-    else:
-        df = pd.read_csv(input_path, parse_dates=["pickup_datetime", "dropoff_datetime"])
-    print(f"  Ham kayıt: {len(df):,}")
-
-    before = len(df)
-    df = df[df["trip_distance"] > 0]
-    df = df[df["trip_duration_minutes"] > 0]
-    df = df[df["trip_duration_minutes"] <= 300]
-
-    same_zone = (df["PULocationID"] == df["DOLocationID"])
-    ultra_short = df["trip_distance"] < 0.1
-    df = df[~(same_zone & ultra_short)]
-
-    removed = before - len(df)
-    print(f"  Temizlenen: {removed:,} ({removed/before*100:.1f}%)")
-
-    edge_df = (
-        df.groupby(["PULocationID", "DOLocationID"])
-        .agg(
-            trip_count=("trip_distance", "count"),
-            avg_duration=("trip_duration_minutes", "mean"),
-            avg_distance=("trip_distance", "mean"),
-            total_fare=("fare_amount", "sum"),
-        )
-        .reset_index()
-    )
-    edge_df = edge_df[edge_df["PULocationID"] != edge_df["DOLocationID"]]
-    edge_df = edge_df[edge_df["trip_count"] >= 50]
-
-    print(f"  Kenar sayısı: {len(edge_df):,} ({time.time()-t0:.1f}s)")
-    return edge_df
+    # Spark koşusunun yazdığı hazır tablo da kabul edilir, o zaman ham veri okunmaz.
+    by_hour, count = core.read_table(input_path) or core.trips_by_hour(core.read_batches(input_path))
+    removed = count["raw"] - count["kept"]
+    print(f"  Ham kayıt: {count['raw']:,}")
+    print(f"  Temizlenen: {removed:,} ({removed/count['raw']*100:.1f}%)")
+    if config.pseudo_zones:
+        lost = by_hour["trips"].sum() - core.without(by_hour, config.pseudo_zones)["trips"].sum()
+        print(f"  Bir ucu yer olmayan kayıt: {lost:,} (kimlikler {config.pseudo_zones}, çizgeye girmez)")
+    print(f"  ({time.time()-t0:.1f}s)")
+    return by_hour, count
 
 
 # =============================================================================
 # ADIM 2: ÇİZGE İNŞASI
 # =============================================================================
-def build_graph(edge_df: pd.DataFrame, config: CityConfig) -> nx.DiGraph:
-    print(f"\n  ADIM 2: ÇİZGE İNŞASI — {config.name}")
+def build_graph(edge_df: pd.DataFrame, config: CityConfig, min_trips: int = 1) -> nx.DiGraph:
+    print(f"\n  ADIM 2: ÇİZGE İNŞASI: {config.name}")
     print("=" * 70)
 
-    G = nx.DiGraph()
-    all_nodes = set(edge_df["PULocationID"]) | set(edge_df["DOLocationID"])
+    G = core.build_graph(edge_df, min_trips)
+    nx.set_node_attributes(G, {n: config.get_zone_name(n) for n in G}, "name")
 
-    for node in all_nodes:
-        G.add_node(node, name=config.get_zone_name(node))
-
-    for _, row in edge_df.iterrows():
-        G.add_edge(
-            row["PULocationID"], row["DOLocationID"],
-            weight=row["trip_count"],
-            avg_duration=row["avg_duration"],
-            avg_distance=row["avg_distance"],
-        )
-
-    print(f"  Düğüm: {G.number_of_nodes()} | Kenar: {G.number_of_edges()}")
+    print(f"  Düğüm: {G.number_of_nodes()} | Kenar: {G.number_of_edges()} | Yolculuk: {core.total_flow(G):,}")
     print(f"  Yoğunluk: {nx.density(G):.4f}")
     return G
 
@@ -134,11 +122,11 @@ def build_graph(edge_df: pd.DataFrame, config: CityConfig) -> nx.DiGraph:
 # ADIM 3: PAGERANK
 # =============================================================================
 def run_pagerank(G: nx.DiGraph, config: CityConfig, alpha=0.85) -> dict:
-    print(f"\n  ADIM 3: PAGERANK — {config.name}")
+    print(f"\n  ADIM 3: PAGERANK: {config.name}")
     print("=" * 70)
 
     t0 = time.time()
-    scores = nx.pagerank(G, alpha=alpha, max_iter=100, weight="weight")
+    scores = core.pagerank(G, alpha)
     sorted_pr = sorted(scores.items(), key=lambda x: x[1], reverse=True)
 
     print(f"  {'Sıra':<5} {'ID':<8} {'Bölge':<35} {'Skor':<12}")
@@ -154,24 +142,13 @@ def run_pagerank(G: nx.DiGraph, config: CityConfig, alpha=0.85) -> dict:
 # ADIM 3.5: MERKEZİLİK
 # =============================================================================
 def compute_centrality(G: nx.DiGraph) -> dict:
+    """Yük ve köprü rolünün üç okuması. Üç okuma anlaşmıyorsa köprü sıralaması bulgu değildir."""
     print("\n  [EK] Merkezilik metrikleri...")
-    # Betweenness: k ornekleme parametresi kaldirildi. Onceden
-    # k=min(100, N) ve seed=None kullaniliyordu; bu, ayni graf uzerinde bile
-    # her kosuda farkli skor uretiyordu (NYC grafinda JFK'nin normalize degeri
-    # kosudan kosuya 0.82-1.00 arasi oynadi, 1. sira JFK ile East Harlem South
-    # arasinda degisti). Orta boy graflarda tam hesap saniyeler suruyor ve
-    # deterministik. Cok buyuk graflarda ornekleme sart olur; o durumda seed
-    # sabitlenir ki sonuc tekrar uretilebilsin.
-    n = G.number_of_nodes()
-    if n <= 1000:
-        betweenness = nx.betweenness_centrality(G, weight="weight")
-    else:
-        betweenness = nx.betweenness_centrality(G, weight="weight", k=500, seed=42)
-
     return {
-        "betweenness": betweenness,
-        "in_degree": nx.in_degree_centrality(G),
-        "out_degree": nx.out_degree_centrality(G),
+        "Yolculuk": {n: G.in_degree(n, "weight") + G.out_degree(n, "weight") for n in G},
+        "Köprü (adım)": core.betweenness(G, "hops"),
+        "Köprü (dakika)": core.betweenness(G, "minutes"),
+        "Köprü (1/yolculuk)": core.betweenness(G, "inv_trips"),
     }
 
 
@@ -179,20 +156,18 @@ def compute_centrality(G: nx.DiGraph) -> dict:
 # ADIM 4: TOPLULUK TESPİTİ
 # =============================================================================
 def detect_communities(G: nx.DiGraph, config: CityConfig) -> dict:
-    print(f"\n  ADIM 4: TOPLULUK TESPİTİ — {config.name}")
+    print(f"\n  ADIM 4: TOPLULUK TESPİTİ: {config.name}")
     print("=" * 70)
 
     scc = list(nx.strongly_connected_components(G))
     wcc = list(nx.weakly_connected_components(G))
     print(f"  SCC: {len(scc)} | WCC: {len(wcc)}")
 
-    G_und = G.to_undirected()
-    communities = nx.community.louvain_communities(G_und, weight="weight", seed=42)
+    communities = core.communities(G)
     print(f"  Louvain topluluk: {len(communities)}")
-
-    for i, comm in enumerate(sorted(communities, key=len, reverse=True)[:5]):
-        names = [config.get_zone_name(n) for n in list(comm)[:3]]
-        print(f"    {i+1}. {len(comm)} bölge → {', '.join(names)}...")
+    for i, comm in enumerate(communities[:5]):
+        names = [config.get_zone_name(n) for n in sorted(comm)[:3]]
+        print(f"    {i+1}. {len(comm)} bölge: {', '.join(names)}...")
 
     return {"strongly_connected": scc, "weakly_connected": wcc, "louvain": communities}
 
@@ -200,59 +175,45 @@ def detect_communities(G: nx.DiGraph, config: CityConfig) -> dict:
 # =============================================================================
 # ADIM 5: SİMÜLASYON
 # =============================================================================
-def simulate_bottleneck(G: nx.DiGraph, scores: dict, config: CityConfig, top_k=5) -> dict:
-    print(f"\n  ADIM 5: DARBOĞAZ SİMÜLASYONU — {config.name}")
+def simulate_bottleneck(G: nx.DiGraph, scores: dict, config: CityConfig, od: pd.DataFrame, top_k=5) -> dict:
+    """PageRank sırasındaki ilk k bölgeyi teker teker çıkarır.
+
+    `od` eşiksiz tablodur. Kopan parçaların sayısının yanında, o parçalarda gerçekte ne kadar
+    yolculuk olduğunu da ölçmek için gerekir.
+    """
+    print(f"\n  ADIM 5: DARBOĞAZ SİMÜLASYONU: {config.name}")
     print("=" * 70)
 
-    sorted_nodes = sorted(scores.items(), key=lambda x: x[1], reverse=True)
-    top_nodes = [n for n, _ in sorted_nodes[:top_k]]
-
-    original_flow = sum(d["weight"] for _, _, d in G.edges(data=True))
-    original_edges = G.number_of_edges()
-    original_nodes = G.number_of_nodes()
-
-    G_und = G.to_undirected()
-    largest_cc = max(nx.connected_components(G_und), key=len)
-    try:
-        orig_avg_path = nx.average_shortest_path_length(G_und.subgraph(largest_cc))
-    except:
-        orig_avg_path = float("inf")
-
+    top_nodes = [n for n, _ in sorted(scores.items(), key=lambda x: x[1], reverse=True)[:top_k]]
+    edges = G.number_of_edges()
+    start = core.fragmentation(G, od, [])
     results = {
         "removed_nodes": [],
         "remaining_flow_pct": [100.0],
         "remaining_edges_pct": [100.0],
-        "avg_path_length": [orig_avg_path],
-        "num_components": [len(list(nx.weakly_connected_components(G)))],
+        "avg_path_length": [core.mean_hops(G)],
+        "num_components": [start["components"]],
+        "cut_share_pct": [start["cut_share_pct"]],
     }
 
-    G_sim = G.copy()
-    for node in top_nodes:
+    for i, node in enumerate(top_nodes, 1):
+        gone = top_nodes[:i]
+        G_sim = G.copy()
+        G_sim.remove_nodes_from(gone)
+        parts = core.fragmentation(G, od, gone)
+        flow_pct = 100.0 - core.flow_lost(G, gone)
+        edge_pct = G_sim.number_of_edges() / edges * 100
         name = config.get_zone_name(node)
-        G_sim.remove_node(node)
-
-        cur_flow = sum(d["weight"] for _, _, d in G_sim.edges(data=True))
-        flow_pct = (cur_flow / original_flow) * 100
-        edge_pct = (G_sim.number_of_edges() / original_edges) * 100
-        n_wcc = len(list(nx.weakly_connected_components(G_sim)))
-
-        G_sim_und = G_sim.to_undirected()
-        if G_sim_und.number_of_nodes() > 1:
-            lcc = max(nx.connected_components(G_sim_und), key=len)
-            try:
-                avg_path = nx.average_shortest_path_length(G_sim_und.subgraph(lcc))
-            except:
-                avg_path = float("inf")
-        else:
-            avg_path = float("inf")
 
         results["removed_nodes"].append((node, name))
         results["remaining_flow_pct"].append(flow_pct)
         results["remaining_edges_pct"].append(edge_pct)
-        results["avg_path_length"].append(avg_path)
-        results["num_components"].append(n_wcc)
+        results["avg_path_length"].append(core.mean_hops(G_sim))
+        results["num_components"].append(parts["components"])
+        results["cut_share_pct"].append(parts["cut_share_pct"])
 
-        print(f"  [-] {name:<35} Akış: {flow_pct:.1f}%  Kenar: {edge_pct:.1f}%  Bileşen: {n_wcc}")
+        print(f"  [-] {name:<35} Akış: {flow_pct:.1f}%  Kenar: {edge_pct:.1f}%  "
+              f"Bileşen: {parts['components']} (kopan yolculuk payı %{parts['cut_share_pct']:.3f})")
 
     return results
 
@@ -261,14 +222,14 @@ def simulate_bottleneck(G: nx.DiGraph, scores: dict, config: CityConfig, top_k=5
 # ADIM 6: GÖRSELLEŞTİRME
 # =============================================================================
 def create_visualizations(G, scores, centrality, communities, simulation, config, output_dir):
-    print(f"\n  ADIM 6: GÖRSELLEŞTİRME — {config.name}")
+    print(f"\n  ADIM 6: GÖRSELLEŞTİRME: {config.name}")
     print("=" * 70)
     os.makedirs(output_dir, exist_ok=True)
 
     # --- VIZ 1: Dashboard ---
     fig = plt.figure(figsize=(20, 16))
     fig.suptitle(
-        f"Trafik Darboğazı Analizi — {config.name}",
+        f"Trafik Darboğazı Analizi: {config.name}",
         fontsize=18, fontweight="bold", y=0.98, color=COLORS["dark"]
     )
     gs = GridSpec(2, 2, figure=fig, hspace=0.3, wspace=0.3)
@@ -285,6 +246,7 @@ def create_visualizations(G, scores, centrality, communities, simulation, config
     ax1.set_yticks(range(len(names)))
     ax1.set_yticklabels(names, fontsize=7)
     ax1.invert_yaxis()
+    ax1.set_xlim(0, max(vals) * 1.08)
     ax1.set_xlabel("PageRank Skoru")
     ax1.set_title("En Kritik 15 Bölge", fontsize=12, fontweight="bold")
     ax1.set_facecolor(COLORS["light_bg"])
@@ -321,29 +283,25 @@ def create_visualizations(G, scores, centrality, communities, simulation, config
         prev = simulation["remaining_flow_pct"][i]
         drop = prev - flow
         if drop > 0:
-            ax2.annotate(f"-{drop:.1f}%", xy=(i+1, flow), xytext=(i+1, flow+3),
+            ax2.annotate(f"-{drop:.1f}%", xy=(i+1, flow), xytext=(i+1, flow-7),
                         fontsize=7, ha="center", color=COLORS["danger"], fontweight="bold")
 
-    # Panel 3: Scatter
+    # Panel 3: PageRank, düpedüz saymaktan ne kadar ayrılıyor?
     ax3 = fig.add_subplot(gs[1, 0])
-    common = set(scores.keys()) & set(centrality["betweenness"].keys())
-    pr_v = [scores[n] for n in common]
-    bw_v = [centrality["betweenness"][n] for n in common]
-    in_d = [centrality["in_degree"].get(n, 0) for n in common]
-    sizes = [max(d * 2000, 20) for d in in_d]
-
-    sc = ax3.scatter(pr_v, bw_v, s=sizes, c=pr_v, cmap="YlOrRd", alpha=0.7, edgecolors="white")
-    top5 = sorted(common, key=lambda n: scores[n], reverse=True)[:5]
-    for n in top5:
-        ax3.annotate(config.get_zone_name(n), xy=(scores[n], centrality["betweenness"][n]),
-                     xytext=(5, 5), textcoords="offset points", fontsize=6, fontweight="bold",
-                     arrowprops=dict(arrowstyle="-", color="gray", lw=0.5))
-    ax3.set_xlabel("PageRank")
-    ax3.set_ylabel("Betweenness Centrality")
-    ax3.set_title("PageRank vs Betweenness", fontsize=12, fontweight="bold")
+    trips = centrality["Yolculuk"]
+    by_score, by_trips = core.ranks(scores), core.ranks(trips)
+    ax3.scatter([trips[n] / 1e6 for n in scores], list(scores.values()), s=28, color=COLORS["primary"], alpha=0.6, edgecolors="white")
+    busy = [n for n in scores if min(by_score[n], by_trips[n]) <= 30]
+    apart = [max(busy, key=lambda n: side * (by_score[n] - by_trips[n])) for side in (1, -1)]  # iki yönde en çok ayrılan
+    for n in dict.fromkeys(sorted(scores, key=scores.get, reverse=True)[:3] + apart):
+        ax3.annotate(f"{config.get_zone_name(n)} ({by_score[n]}. / {by_trips[n]}.)", xy=(trips[n] / 1e6, scores[n]), xytext=(5, 5),
+                     textcoords="offset points", ha="left" if trips[n] < 0.7 * max(trips.values()) else "right", fontsize=7, fontweight="bold")
+    ax3.set_ylim(top=1.1 * max(scores.values()))
+    ax3.set_xlabel("Yolculuk (milyon)")
+    ax3.set_ylabel("PageRank")
+    ax3.set_title("PageRank ve yolculuk sayısı (sıra: PageRank / yolculuk)", fontsize=12, fontweight="bold")
     ax3.set_facecolor(COLORS["light_bg"])
     ax3.grid(alpha=0.3)
-    plt.colorbar(sc, ax=ax3, label="PageRank", shrink=0.8)
 
     # Panel 4: Topluluk
     ax4 = fig.add_subplot(gs[1, 1])
@@ -355,9 +313,9 @@ def create_visualizations(G, scores, centrality, communities, simulation, config
     ax4.add_patch(plt.Circle((0, 0), 0.55, fc="white"))
     ax4.text(0, 0, f"{len(communities['louvain'])}\nTopluluk", ha="center", va="center",
              fontsize=14, fontweight="bold", color=COLORS["dark"])
-    ax4.set_title(f"Trafik Toplulukları — {config.name}", fontsize=12, fontweight="bold")
+    ax4.set_title(f"Trafik Toplulukları: {config.name}", fontsize=12, fontweight="bold")
     leg_labels = [f"T{i+1} ({s} bölge)" for i, s in enumerate(comm_sizes[:8])]
-    ax4.legend(wedges[:8], leg_labels, loc="center left", bbox_to_anchor=(0.85, 0.5), fontsize=7)
+    ax4.legend(wedges[:8], leg_labels, loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize=8, frameon=False)
 
     plt.savefig(os.path.join(output_dir, "01_dashboard.png"), dpi=150, facecolor="white")
     plt.close()
@@ -419,7 +377,7 @@ def create_visualizations(G, scores, centrality, communities, simulation, config
 
     # --- VIZ 3: Simülasyon Detay ---
     fig, axes = plt.subplots(1, 3, figsize=(18, 6))
-    fig.suptitle(f"Darboğaz Simülasyonu — {config.name}", fontsize=14, fontweight="bold", y=1.02)
+    fig.suptitle(f"Darboğaz Simülasyonu: {config.name}", fontsize=14, fontweight="bold", y=1.02)
     labels = ["Başlangıç"] + [n for _, n in simulation["removed_nodes"]]
 
     ax = axes[0]
@@ -429,10 +387,17 @@ def create_visualizations(G, scores, centrality, communities, simulation, config
     ax.set_ylabel("%"); ax.set_title("Kalan Kapasite"); ax.legend(fontsize=8); ax.grid(axis="y", alpha=0.3)
 
     ax = axes[1]
-    ax.plot(steps, simulation["num_components"], "D-", color=COLORS["warning"], lw=2, ms=10)
-    ax.fill_between(steps, simulation["num_components"], alpha=0.2, color=COLORS["warning"])
+    # Parça sayısı tek başına yanıltır: tek bölgelik parça da parça sayılır. Eksende bu yüzden
+    # kopan bölgelerdeki yolculuğun payı var, parça sayısı yalnız etiket.
+    share = simulation["cut_share_pct"]
+    ax.plot(steps, share, "o-", color=COLORS["primary"], lw=2, ms=8)
+    for i in range(1, len(share)):
+        if simulation["num_components"][i] != simulation["num_components"][i - 1]:
+            ax.annotate(f"{simulation['num_components'][i]} parça, yolculuğun %{share[i]:.2f}'i".replace(".", ","),
+                        xy=(i, share[i]), xytext=(0, 14), textcoords="offset points", ha="center", fontsize=9)
+    ax.set_ylim(0, max(1.0, 1.3 * max(share)))
     ax.set_xticks(list(steps)); ax.set_xticklabels(labels, rotation=45, ha="right", fontsize=6)
-    ax.set_ylabel("Bileşen"); ax.set_title("Ağ Parçalanması"); ax.grid(alpha=0.3)
+    ax.set_ylabel("Yolculuk payı (%)"); ax.set_title("Ana ağdan kopan bölgeler"); ax.grid(alpha=0.3)
 
     ax = axes[2]
     paths = [p if p != float("inf") else None for p in simulation["avg_path_length"]]
@@ -440,7 +405,8 @@ def create_visualizations(G, scores, centrality, communities, simulation, config
     if vs:
         ax.plot([x[0] for x in vs], [x[1] for x in vs], "o-", color=COLORS["success"], lw=2, ms=8)
     ax.set_xticks(list(steps)); ax.set_xticklabels(labels, rotation=45, ha="right", fontsize=6)
-    ax.set_ylabel("Ort. En Kısa Yol"); ax.set_title("Ağ Verimliliği"); ax.grid(alpha=0.3)
+    ax.set_ylim(1, 1 + 1.6 * (max(p for _, p in vs) - 1) if vs else None)  # 1 adım alt sınırdır, eksen oradan başlar
+    ax.set_ylabel("Ortalama adım"); ax.set_title("Ortalama en kısa yol"); ax.grid(alpha=0.3)
 
     plt.tight_layout()
     plt.savefig(os.path.join(output_dir, "03_simulation_detail.png"), dpi=150, facecolor="white")
@@ -453,20 +419,12 @@ def create_visualizations(G, scores, centrality, communities, simulation, config
     top20_nodes = [n for n, _ in top20]
     top20_names = [config.get_zone_name(n) for n in top20_nodes]
 
-    metrics = {
-        "PageRank": [scores.get(n, 0) for n in top20_nodes],
-        "Betweenness": [centrality["betweenness"].get(n, 0) for n in top20_nodes],
-        "In-Degree": [centrality["in_degree"].get(n, 0) for n in top20_nodes],
-        "Out-Degree": [centrality["out_degree"].get(n, 0) for n in top20_nodes],
-    }
-    for k in metrics:
-        arr = np.array(metrics[k])
-        mx = arr.max()
-        metrics[k] = (arr / mx).tolist() if mx > 0 else arr.tolist()
+    # Her sütun kendi en yüksek değerine bölünür. En yüksek bölge ilk 20'de olmayabilir, o zaman 1,00 görünmez.
+    metrics = {name: [values[n] / (max(values.values()) or 1) for n in top20_nodes] for name, values in {"PageRank": scores, **centrality}.items()}
 
     sns.heatmap(pd.DataFrame(metrics, index=top20_names), annot=True, fmt=".2f",
                 cmap="YlOrRd", linewidths=0.5, ax=ax, cbar_kws={"label": "Normalize (0-1)"})
-    ax.set_title(f"Merkezilik Karşılaştırması — {config.name}", fontsize=13, fontweight="bold")
+    ax.set_title(f"Merkezilik Karşılaştırması: {config.name} (köprü sütunları uzaklık tanımına göre değişiyor)", fontsize=13, fontweight="bold")
 
     plt.tight_layout()
     plt.savefig(os.path.join(output_dir, "04_centrality_heatmap.png"), dpi=150, facecolor="white")
@@ -475,7 +433,7 @@ def create_visualizations(G, scores, centrality, communities, simulation, config
 
     # --- VIZ 5: Dağılımlar ---
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
-    fig.suptitle(f"Ağ İstatistikleri — {config.name}", fontsize=14, fontweight="bold", y=1.02)
+    fig.suptitle(f"Ağ İstatistikleri: {config.name}", fontsize=14, fontweight="bold", y=1.02)
 
     weights = [d["weight"] for _, _, d in G.edges(data=True)]
     ax1.hist(weights, bins=50, color=COLORS["primary"], alpha=0.7, edgecolor="white")
@@ -503,7 +461,7 @@ def create_visualizations(G, scores, centrality, communities, simulation, config
 def create_geo_visualization(G, scores, communities, config, output_dir):
     """Coğrafi koordinatlar üzerinde çizge görselleştirmesi."""
     fig, ax = plt.subplots(figsize=(16, 12))
-    fig.suptitle(f"{config.name} — Coğrafi Trafik Haritası", fontsize=16, fontweight="bold")
+    fig.suptitle(f"{config.name}: Coğrafi Trafik Haritası", fontsize=16, fontweight="bold")
 
     # Topluluk renkleri
     node_comm = {}
@@ -566,7 +524,7 @@ def print_report(G, scores, communities, simulation, config):
     top5 = sorted(scores.items(), key=lambda x: x[1], reverse=True)[:5]
     print(f"""
 {'='*70}
-  SONUÇ RAPORU — {config.name}
+  SONUÇ RAPORU: {config.name}
 {'='*70}
   Ağ: {G.number_of_nodes()} düğüm, {G.number_of_edges()} kenar
   Toplam yolculuk: {sum(d['weight'] for _,_,d in G.edges(data=True)):,}
@@ -581,7 +539,8 @@ def print_report(G, scores, communities, simulation, config):
   Simülasyon:
     İlk düğüm çıkarıldığında akış kaybı: {100 - simulation['remaining_flow_pct'][1]:.1f}%
     5 düğüm çıkarıldığında akış kaybı:   {100 - simulation['remaining_flow_pct'][-1]:.1f}%
-    Ağ parçalanması: {simulation['num_components'][0]} → {simulation['num_components'][-1]} bileşen
+    Ana ağdan kopan bölgelerin yolculuk payı: %{simulation['cut_share_pct'][-1]:.3f}
+      ({simulation['num_components'][0]} parçadan {simulation['num_components'][-1]} parçaya, sayı veriye ve kenar eşiğine bağlı, bkz. findings.py)
 
   Topluluk: {len(communities['louvain'])} adet
 """)
@@ -594,9 +553,10 @@ def main():
     parser = argparse.ArgumentParser(description="Generic Trafik Darboğazı Analizi")
     parser.add_argument("--city", type=str, default="istanbul", help="Şehir (istanbul/nyc/ankara)")
     parser.add_argument("--config", type=str, default=None, help="JSON config dosyası (opsiyonel)")
-    parser.add_argument("--data", type=str, default=None, help="Gerçek veri dosyası (CSV/Parquet)")
+    parser.add_argument("--data", type=str, default=None, help="Gerçek veri: CSV/Parquet yolu ya da glob deseni")
     parser.add_argument("--trips", type=int, default=2_000_000, help="Sentetik yolculuk sayısı")
     parser.add_argument("--top-k", type=int, default=5, help="Simülasyonda çıkarılacak düğüm")
+    parser.add_argument("--min-trips", type=int, default=None, help=f"kenar için en az yolculuk, --data ile varsayılan {core.MIN_TRIPS}")
     args = parser.parse_args()
 
     # Config yükle
@@ -605,38 +565,24 @@ def main():
     else:
         config = get_city_config(args.city)
 
-    print(f"\n{'█'*70}")
-    print(f"  TRAFİK DARBOĞAZI ANALİZİ — {config.name.upper()}")
-    print(f"{'█'*70}")
+    print(f"\n{'='*70}")
+    print(f"  TRAFİK DARBOĞAZI ANALİZİ: {config.name.upper()}")
+    print(f"{'='*70}")
     print(config.summary())
 
-    city_slug = slugify(config.name)
-    RESULTS_DIR = ROOT_DIR / "results" / city_slug
-    os.makedirs(RESULTS_DIR, exist_ok=True)
-    data_file = RESULTS_DIR / f"{city_slug}_trips.csv"
-
-    if args.data:
-        provided_path = Path(args.data)
-        if not provided_path.is_absolute():
-            provided_path = ROOT_DIR / provided_path
-        if not provided_path.exists():
-            raise FileNotFoundError(f"Veri dosyası bulunamadı: {provided_path}")
-        data_file = provided_path
-        print(f"\n[INFO] Harici veri kullanılacak: {data_file}")
-    elif not os.path.exists(data_file):
-        print(f"\n[!] Veri üretiliyor: {config.name}...")
-        df = generate_trip_data(config, num_trips=args.trips)
-        save_data(df, RESULTS_DIR, city_slug)
+    results_dir = ROOT_DIR / "results" / slugify(config.name)
+    data_file = find_trips(config, args.data, args.trips)
+    print(f"\n[INFO] Veri: {data_file}")
 
     t0 = time.time()
 
-    edge_df = etl_pipeline(data_file, config)
-    G = build_graph(edge_df, config)
+    od = core.od_table(load_trips(data_file, config)[0], exclude=config.pseudo_zones)
+    G = build_graph(od, config, edge_threshold(args))
     scores = run_pagerank(G, config)
     cent = compute_centrality(G)
     comms = detect_communities(G, config)
-    sim = simulate_bottleneck(G, scores, config, top_k=args.top_k)
-    create_visualizations(G, scores, cent, comms, sim, config, RESULTS_DIR)
+    sim = simulate_bottleneck(G, scores, config, od, top_k=args.top_k)
+    create_visualizations(G, scores, cent, comms, sim, config, results_dir)
     print_report(G, scores, comms, sim, config)
 
     print(f"  Toplam süre: {time.time()-t0:.1f}s")

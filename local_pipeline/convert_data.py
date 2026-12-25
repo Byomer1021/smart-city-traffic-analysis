@@ -14,9 +14,7 @@
     "dropoff_datetime": "INIS_TARIH",
     "PULocationID": "BINIS_BOLGE_ID",
     "DOLocationID": "INIS_BOLGE_ID",
-    "trip_distance": "MESAFE_KM",
-    "fare_amount": "UCRET",
-    "passenger_count": "YOLCU_SAYISI"
+    "trip_distance": "MESAFE_KM"
   }
 """
 
@@ -26,15 +24,12 @@ import argparse
 import sys
 import os
 
-# Pipeline'ın beklediği zorunlu sütunlar
+# Pipeline'ın okuduğu sütunlar, core.COLUMNS ile aynı. Süre yoksa dropoff_datetime'dan hesaplanır.
 REQUIRED_COLUMNS = {
     "pickup_datetime":       {"type": "datetime", "description": "Biniş zamanı"},
-    "dropoff_datetime":      {"type": "datetime", "description": "İniş zamanı"},
     "PULocationID":          {"type": "int",      "description": "Biniş bölge ID"},
     "DOLocationID":          {"type": "int",      "description": "İniş bölge ID"},
-    "trip_distance":         {"type": "float",    "description": "Mesafe (km)"},
-    "fare_amount":           {"type": "float",    "description": "Ücret"},
-    "passenger_count":       {"type": "int",      "description": "Yolcu sayısı"},
+    "trip_distance":         {"type": "float",    "description": "Mesafe"},
     "trip_duration_minutes": {"type": "float",    "description": "Süre (dakika)"},
 }
 
@@ -165,6 +160,7 @@ def convert_data(input_path: str, output_path: str, mapping: dict = None):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="replace")  # Windows'ta çıktı dosyaya yönlenince simgeler kod sayfasına sığmayıp çökertiyordu
     parser = argparse.ArgumentParser(description="Veri Dönüştürme Yardımcısı")
     parser.add_argument("--input", required=True, help="Ham veri dosyası")
     parser.add_argument("--output", required=True, help="Çıktı dosyası")

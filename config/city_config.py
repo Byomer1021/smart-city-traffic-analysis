@@ -38,6 +38,8 @@ class CityConfig:
     base_fare: float = 3.50                      # Temel ücret
     per_km_fare: float = 2.50                    # Km başı ücret
     timezone: str = "UTC"                        # Zaman dilimi
+    pseudo_zones: List[int] = field(default_factory=list)  # Kimliği olan ama yer olmayan kayıtlar
+    districts: Dict[int, str] = field(default_factory=dict)  # {zone_id: ilçe}, bulunan toplulukları sınamak için
 
     def get_zone_name(self, zone_id: int) -> str:
         return self.zones.get(zone_id, f"Bölge-{zone_id}")
@@ -259,8 +261,8 @@ def create_istanbul_config() -> CityConfig:
     )
 
 
-def load_nyc_zones_from_lookup() -> Dict[int, str]:
-    """NYC TLC taxi_zone_lookup.csv dosyasından zone adlarını yükler."""
+def load_nyc_zones_from_lookup(column: str = "Zone") -> Dict[int, str]:
+    """NYC TLC taxi_zone_lookup.csv dosyasından zone adlarını yükler. column="Borough" ilçeleri verir."""
     lookup_path = os.path.join(
         os.path.dirname(os.path.dirname(__file__)),
         "data",
@@ -279,7 +281,7 @@ def load_nyc_zones_from_lookup() -> Dict[int, str]:
             except (TypeError, ValueError, AttributeError):
                 continue
 
-            zone_name = (row.get("Zone") or "").strip()
+            zone_name = (row.get(column) or "").strip()
             if zone_name:
                 zones[location_id] = zone_name
 
@@ -361,8 +363,12 @@ def create_nyc_config() -> CityConfig:
     # Akış sıralamasında hotspot sonrası gelen 20 bölge
     secondary_hotspots = [
         229, 140, 263, 249, 246, 100, 90, 231, 43, 262,
-        233, 113, 143, 137, 114, 148, 264, 158, 144, 50,
+        233, 113, 143, 137, 114, 148, 75, 158, 144, 50,
     ]
+
+    # TLC'nin 264 (Unknown) ve 265 (Outside of NYC) kodları birer yer değil, kayıt durumu.
+    # v1'de ikisi de çizgede bölge sayılıyordu, 264 ikincil hotspot listesine bile girmişti.
+    pseudo_zones = [264, 265]
 
     # Ulaşım merkezi (havaalanı + ana istasyon/liman)
     transport_hubs = [1, 132, 138, 186, 209]
@@ -392,6 +398,8 @@ def create_nyc_config() -> CityConfig:
         base_fare=3.50,
         per_km_fare=2.50,
         timezone="America/New_York",
+        pseudo_zones=pseudo_zones,
+        districts=load_nyc_zones_from_lookup("Borough"),
     )
 
 
@@ -517,6 +525,8 @@ def load_config_from_json(json_path: str) -> CityConfig:
         base_fare=data.get("base_fare", 3.50),
         per_km_fare=data.get("per_km_fare", 2.50),
         timezone=data.get("timezone", "UTC"),
+        pseudo_zones=data.get("pseudo_zones", []),
+        districts={int(k): v for k, v in data.get("districts", {}).items()},
     )
 
 

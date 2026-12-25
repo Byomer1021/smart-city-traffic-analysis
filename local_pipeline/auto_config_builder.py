@@ -25,16 +25,7 @@ import argparse
 from pathlib import Path
 import pandas as pd
 
-REQUIRED_COLS = [
-    "pickup_datetime",
-    "dropoff_datetime",
-    "PULocationID",
-    "DOLocationID",
-    "trip_distance",
-    "trip_duration_minutes",
-    "fare_amount",
-    "passenger_count",
-]
+REQUIRED_COLS = ["PULocationID", "DOLocationID", "trip_distance"]
 
 
 def load_data(path: Path) -> pd.DataFrame:

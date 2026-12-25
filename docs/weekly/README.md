@@ -3,6 +3,8 @@
 CSE458 — Introduction to Big Data Analytics · 2026 Bahar
 Ömer Can Atlı, Kamil Duru
 
+> Günlük v1 dönemini anlatıyor. İçindeki sonuçların güncel hâli [README](../../README.md) içinde.
+
 ---
 
 ## Bu belge hakkında
@@ -208,7 +210,7 @@ Rapor, veri hattının tam NYC TLC 2023 veri seti üzerinde uçtan uca
 çalıştırıldığını belgeledi.
 
 **Bildirilen sonuçlar** — tamamı 21 Ağustos 2026'da ham veriden yeniden
-hesaplanarak doğrulanmıştır ([VERIFICATION.md](../VERIFICATION.md)):
+hesaplanarak doğrulanmıştır ([VERIFICATION_V1.md](../VERIFICATION_V1.md)):
 
 | Metrik | Değer |
 |---|---|
@@ -382,7 +384,7 @@ göremeyeceği türden bir kritiklik.
 > Parquet (gerçek: 607 MB) ve motorun PySpark + GraphFrames olarak sunulması
 > (gerçekte Pandas + NetworkX). Ayrıca "JFK betweenness = 1,00, 1. sıra"
 > iddiası kararsız bir hesaplamadan geliyordu; düzeltilmiş değer 0,96 ve
-> 2. sıra. Tam liste: [VERIFICATION.md](../VERIFICATION.md).
+> 2. sıra. Tam liste: [VERIFICATION_V1.md](../VERIFICATION_V1.md).
 
 ---
 
@@ -420,7 +422,7 @@ rapordaki şekiller kaynağıyla birlikte geliyor.
 geçmişine hiç girmemiştir.
 
 **6. Dokümantasyon yazıldı:** [MODULES.md](../MODULES.md),
-[FINAL_REPORT.md](../FINAL_REPORT.md), [VERIFICATION.md](../VERIFICATION.md)
+[FINAL_REPORT.md](../FINAL_REPORT.md), [VERIFICATION_V1.md](../VERIFICATION_V1.md)
 ve bu belge.
 
 **7. İnteraktif harita yapıldı ve yayınlandı.** `visualization/viewer.html`

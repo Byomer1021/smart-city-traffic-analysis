@@ -1,0 +1,1110 @@
+{
+ "city": "New York City",
+ "min_trips": 365,
+ "whole": {
+  "rows": {
+   "raw": 271587306,
+   "kept": 270537978
+  },
+  "trips": 270278681,
+  "trips_with_an_end_outside": 10124225,
+  "graph": {
+   "zones": 258,
+   "edges": 30870,
+   "trips": 239877117,
+   "density": 0.4656
+  },
+  "closure": {
+   "big_zones": 125,
+   "median_ratio": 0.219,
+   "no_neighbour": [
+    "Newark Airport"
+   ],
+   "top": [
+    {
+     "zone": 132,
+     "name": "JFK Airport",
+     "load": 11810301,
+     "neighbours": 5,
+     "neighbour_load": 4484221,
+     "ratio": 2.634
+    },
+    {
+     "zone": 138,
+     "name": "LaGuardia Airport",
+     "load": 11034706,
+     "neighbours": 6,
+     "neighbour_load": 7469663,
+     "ratio": 1.477
+    },
+    {
+     "zone": 145,
+     "name": "Long Island City/Hunters Point",
+     "load": 3584230,
+     "neighbours": 3,
+     "neighbour_load": 4601218,
+     "ratio": 0.779
+    },
+    {
+     "zone": 87,
+     "name": "Financial District North",
+     "load": 3354036,
+     "neighbours": 3,
+     "neighbour_load": 4820831,
+     "ratio": 0.696
+    },
+    {
+     "zone": 127,
+     "name": "Inwood",
+     "load": 1603026,
+     "neighbours": 3,
+     "neighbour_load": 2501788,
+     "ratio": 0.641
+    },
+    {
+     "zone": 92,
+     "name": "Flushing",
+     "load": 2160913,
+     "neighbours": 7,
+     "neighbour_load": 3468879,
+     "ratio": 0.623
+    },
+    {
+     "zone": 95,
+     "name": "Forest Hills",
+     "load": 2826015,
+     "neighbours": 6,
+     "neighbour_load": 4840532,
+     "ratio": 0.584
+    },
+    {
+     "zone": 112,
+     "name": "Greenpoint",
+     "load": 3959774,
+     "neighbours": 2,
+     "neighbour_load": 8134974,
+     "ratio": 0.487
+    },
+    {
+     "zone": 14,
+     "name": "Bay Ridge",
+     "load": 2123973,
+     "neighbours": 4,
+     "neighbour_load": 4432902,
+     "ratio": 0.479
+    },
+    {
+     "zone": 243,
+     "name": "Washington Heights North",
+     "load": 2316207,
+     "neighbours": 4,
+     "neighbour_load": 5267886,
+     "ratio": 0.44
+    },
+    {
+     "zone": 238,
+     "name": "Upper West Side North",
+     "load": 3855084,
+     "neighbours": 3,
+     "neighbour_load": 8867376,
+     "ratio": 0.435
+    },
+    {
+     "zone": 7,
+     "name": "Astoria",
+     "load": 4305128,
+     "neighbours": 7,
+     "neighbour_load": 10335768,
+     "ratio": 0.417
+    }
+   ],
+   "top_within_800_m": {
+    "JFK Airport": 1.46,
+    "LaGuardia Airport": 1.29,
+    "Flushing": 0.51
+   }
+  },
+  "critical": {
+   "top": [
+    {
+     "zone": 132,
+     "name": "JFK Airport",
+     "pagerank": 0.01991,
+     "rank_by_trips": 1
+    },
+    {
+     "zone": 138,
+     "name": "LaGuardia Airport",
+     "pagerank": 0.01716,
+     "rank_by_trips": 2
+    },
+    {
+     "zone": 161,
+     "name": "Midtown Center",
+     "pagerank": 0.01082,
+     "rank_by_trips": 3
+    },
+    {
+     "zone": 61,
+     "name": "Crown Heights North",
+     "pagerank": 0.01071,
+     "rank_by_trips": 16
+    },
+    {
+     "zone": 230,
+     "name": "Times Sq/Theatre District",
+     "pagerank": 0.01006,
+     "rank_by_trips": 4
+    },
+    {
+     "zone": 68,
+     "name": "East Chelsea",
+     "pagerank": 0.00932,
+     "rank_by_trips": 6
+    },
+    {
+     "zone": 79,
+     "name": "East Village",
+     "pagerank": 0.00915,
+     "rank_by_trips": 5
+    },
+    {
+     "zone": 237,
+     "name": "Upper East Side South",
+     "pagerank": 0.00869,
+     "rank_by_trips": 7
+    },
+    {
+     "zone": 236,
+     "name": "Upper East Side North",
+     "pagerank": 0.00868,
+     "rank_by_trips": 10
+    },
+    {
+     "zone": 170,
+     "name": "Murray Hill",
+     "pagerank": 0.00864,
+     "rank_by_trips": 9
+    }
+   ],
+   "top5_by_threshold": {
+    "1": [
+     "JFK Airport",
+     "LaGuardia Airport",
+     "Midtown Center",
+     "Crown Heights North",
+     "Times Sq/Theatre District"
+    ],
+    "50": [
+     "JFK Airport",
+     "LaGuardia Airport",
+     "Midtown Center",
+     "Crown Heights North",
+     "Times Sq/Theatre District"
+    ],
+    "365": [
+     "JFK Airport",
+     "LaGuardia Airport",
+     "Midtown Center",
+     "Crown Heights North",
+     "Times Sq/Theatre District"
+    ],
+    "3650": [
+     "JFK Airport",
+     "LaGuardia Airport",
+     "Crown Heights North",
+     "Midtown Center",
+     "Times Sq/Theatre District"
+    ]
+   },
+   "spearman_with_trips": 0.924,
+   "lost_pct": {
+    "pagerank_top5": 16.9,
+    "busiest5": 17.5,
+    "random5_mean": 3.8,
+    "random5_p95": 6.9
+   }
+  },
+  "hours": [
+   {
+    "slot": "hafta içi şafak 04-06",
+    "trips": 5089980,
+    "top": [
+     {
+      "zone": 132,
+      "name": "JFK Airport",
+      "share_pct": 13.58,
+      "rank_year": 1
+     },
+     {
+      "zone": 138,
+      "name": "LaGuardia Airport",
+      "share_pct": 12.57,
+      "rank_year": 2
+     },
+     {
+      "zone": 1,
+      "name": "Newark Airport",
+      "share_pct": 3.44,
+      "rank_year": 105
+     },
+     {
+      "zone": 230,
+      "name": "Times Sq/Theatre District",
+      "share_pct": 2.48,
+      "rank_year": 4
+     },
+     {
+      "zone": 68,
+      "name": "East Chelsea",
+      "share_pct": 2.33,
+      "rank_year": 6
+     }
+    ]
+   },
+   {
+    "slot": "hafta içi sabah 07-10",
+    "trips": 28387404,
+    "top": [
+     {
+      "zone": 138,
+      "name": "LaGuardia Airport",
+      "share_pct": 4.34,
+      "rank_year": 2
+     },
+     {
+      "zone": 161,
+      "name": "Midtown Center",
+      "share_pct": 3.98,
+      "rank_year": 3
+     },
+     {
+      "zone": 132,
+      "name": "JFK Airport",
+      "share_pct": 3.53,
+      "rank_year": 1
+     },
+     {
+      "zone": 162,
+      "name": "Midtown East",
+      "share_pct": 3.05,
+      "rank_year": 13
+     },
+     {
+      "zone": 236,
+      "name": "Upper East Side North",
+      "share_pct": 2.84,
+      "rank_year": 10
+     }
+    ]
+   },
+   {
+    "slot": "hafta içi akşam 16-19",
+    "trips": 32947639,
+    "top": [
+     {
+      "zone": 138,
+      "name": "LaGuardia Airport",
+      "share_pct": 4.21,
+      "rank_year": 2
+     },
+     {
+      "zone": 132,
+      "name": "JFK Airport",
+      "share_pct": 4.11,
+      "rank_year": 1
+     },
+     {
+      "zone": 161,
+      "name": "Midtown Center",
+      "share_pct": 3.98,
+      "rank_year": 3
+     },
+     {
+      "zone": 237,
+      "name": "Upper East Side South",
+      "share_pct": 3.46,
+      "rank_year": 7
+     },
+     {
+      "zone": 230,
+      "name": "Times Sq/Theatre District",
+      "share_pct": 3.17,
+      "rank_year": 4
+     }
+    ]
+   },
+   {
+    "slot": "hafta sonu gece 00-04",
+    "trips": 13636535,
+    "top": [
+     {
+      "zone": 79,
+      "name": "East Village",
+      "share_pct": 6.88,
+      "rank_year": 5
+     },
+     {
+      "zone": 148,
+      "name": "Lower East Side",
+      "share_pct": 5.5,
+      "rank_year": 21
+     },
+     {
+      "zone": 37,
+      "name": "Bushwick South",
+      "share_pct": 3.86,
+      "rank_year": 24
+     },
+     {
+      "zone": 249,
+      "name": "West Village",
+      "share_pct": 3.84,
+      "rank_year": 19
+     },
+     {
+      "zone": 80,
+      "name": "East Williamsburg",
+      "share_pct": 3.39,
+      "rank_year": 46
+     }
+    ]
+   }
+  ],
+  "communities": {
+   "sizes": [
+    67,
+    62,
+    56,
+    53,
+    20
+   ],
+   "modularity": 0.4584,
+   "seeds": 50,
+   "counts": {
+    "4": 14,
+    "5": 36
+   },
+   "mean_ari_between_seeds": 0.939,
+   "districts": {
+    "in_main_district_pct": 93.0,
+    "ari": 0.847,
+    "ari_worst_seed": 0.725,
+    "groups": [
+     {
+      "district": "Queens",
+      "zones": 67,
+      "from_that_district": 66,
+      "others": [
+       "Roosevelt Island (Manhattan)"
+      ]
+     },
+     {
+      "district": "Brooklyn",
+      "zones": 62,
+      "from_that_district": 61,
+      "others": [
+       "Ridgewood (Queens)"
+      ]
+     },
+     {
+      "district": "Bronx",
+      "zones": 56,
+      "from_that_district": 42,
+      "others": [
+       "Central Harlem (Manhattan)",
+       "Central Harlem North (Manhattan)",
+       "East Harlem North (Manhattan)",
+       "East Harlem South (Manhattan)",
+       "Hamilton Heights (Manhattan)",
+       "Highbridge Park (Manhattan)",
+       "Inwood (Manhattan)",
+       "Inwood Hill Park (Manhattan)",
+       "Manhattanville (Manhattan)",
+       "Marble Hill (Manhattan)",
+       "Morningside Heights (Manhattan)",
+       "Randalls Island (Manhattan)",
+       "Washington Heights North (Manhattan)",
+       "Washington Heights South (Manhattan)"
+      ]
+     },
+     {
+      "district": "Manhattan",
+      "zones": 53,
+      "from_that_district": 51,
+      "others": [
+       "LaGuardia Airport (Queens)",
+       "Newark Airport (EWR)"
+      ]
+     },
+     {
+      "district": "Staten Island",
+      "zones": 20,
+      "from_that_district": 20,
+      "others": []
+     }
+    ]
+   }
+  },
+  "bridges": {
+   "hops": {
+    "top": [
+     "JFK Airport",
+     "Bay Ridge",
+     "LaGuardia Airport",
+     "Sunset Park West",
+     "Astoria"
+    ],
+    "rank": {
+     "JFK Airport": 1,
+     "LaGuardia Airport": 3,
+     "East Harlem South": 31
+    }
+   },
+   "minutes": {
+    "top": [
+     "Bay Ridge",
+     "Sunset Park West",
+     "Financial District South",
+     "LaGuardia Airport",
+     "JFK Airport"
+    ],
+    "rank": {
+     "JFK Airport": 5,
+     "LaGuardia Airport": 4,
+     "East Harlem South": 107
+    }
+   },
+   "inv_trips": {
+    "top": [
+     "LaGuardia Airport",
+     "JFK Airport",
+     "Park Slope",
+     "Washington Heights South",
+     "Sunset Park West"
+    ],
+    "rank": {
+     "JFK Airport": 2,
+     "LaGuardia Airport": 1,
+     "East Harlem South": 20
+    }
+   }
+  },
+  "threshold": {
+   "removed": "JFK Airport",
+   "zone": 132,
+   "rows": [
+    {
+     "min_trips": 1,
+     "edges": 64865,
+     "components": 1,
+     "cut_zones": 0,
+     "cut_trips": 0,
+     "cut_share_pct": 0.0
+    },
+    {
+     "min_trips": 10,
+     "edges": 59488,
+     "components": 2,
+     "cut_zones": 1,
+     "cut_trips": 160,
+     "cut_share_pct": 0.0001
+    },
+    {
+     "min_trips": 50,
+     "edges": 50902,
+     "components": 2,
+     "cut_zones": 1,
+     "cut_trips": 1034,
+     "cut_share_pct": 0.0004
+    },
+    {
+     "min_trips": 100,
+     "edges": 45123,
+     "components": 1,
+     "cut_zones": 0,
+     "cut_trips": 0,
+     "cut_share_pct": 0.0
+    },
+    {
+     "min_trips": 365,
+     "edges": 30870,
+     "components": 1,
+     "cut_zones": 0,
+     "cut_trips": 0,
+     "cut_share_pct": 0.0
+    },
+    {
+     "min_trips": 1000,
+     "edges": 19925,
+     "components": 1,
+     "cut_zones": 0,
+     "cut_trips": 0,
+     "cut_share_pct": 0.0
+    },
+    {
+     "min_trips": 3650,
+     "edges": 10580,
+     "components": 1,
+     "cut_zones": 0,
+     "cut_trips": 0,
+     "cut_share_pct": 0.0
+    }
+   ]
+  },
+  "similar": {
+   "JFK Airport": {
+    "LaGuardia Airport": 0.81,
+    "Penn Station/Madison Sq West": 0.69,
+    "West Chelsea/Hudson Yards": 0.68
+   },
+   "LaGuardia Airport": {
+    "Penn Station/Madison Sq West": 0.85,
+    "Clinton West": 0.83,
+    "West Chelsea/Hudson Yards": 0.82
+   }
+  }
+ },
+ "part": {
+  "name": "yalnız sarı taksi",
+  "rows": {
+   "raw": 38310226,
+   "kept": 37401069
+  },
+  "trips": 37145596,
+  "trips_with_an_end_outside": 560466,
+  "graph": {
+   "zones": 225,
+   "edges": 4653,
+   "trips": 34456654,
+   "density": 0.0923
+  },
+  "closure": {
+   "big_zones": 54,
+   "median_ratio": 0.176,
+   "no_neighbour": [],
+   "top": [
+    {
+     "zone": 132,
+     "name": "JFK Airport",
+     "load": 2315886,
+     "neighbours": 5,
+     "neighbour_load": 78650,
+     "ratio": 29.445
+    },
+    {
+     "zone": 138,
+     "name": "LaGuardia Airport",
+     "load": 1761023,
+     "neighbours": 6,
+     "neighbour_load": 330472,
+     "ratio": 5.329
+    },
+    {
+     "zone": 87,
+     "name": "Financial District North",
+     "load": 473050,
+     "neighbours": 3,
+     "neighbour_load": 781144,
+     "ratio": 0.606
+    },
+    {
+     "zone": 166,
+     "name": "Morningside Heights",
+     "load": 412790,
+     "neighbours": 4,
+     "neighbour_load": 745731,
+     "ratio": 0.554
+    },
+    {
+     "zone": 238,
+     "name": "Upper West Side North",
+     "load": 1513011,
+     "neighbours": 3,
+     "neighbour_load": 3703014,
+     "ratio": 0.409
+    },
+    {
+     "zone": 236,
+     "name": "Upper East Side North",
+     "load": 3069868,
+     "neighbours": 5,
+     "neighbour_load": 8152387,
+     "ratio": 0.377
+    },
+    {
+     "zone": 231,
+     "name": "TriBeCa/Civic Center",
+     "load": 1048466,
+     "neighbours": 7,
+     "neighbour_load": 2821829,
+     "ratio": 0.372
+    },
+    {
+     "zone": 239,
+     "name": "Upper West Side South",
+     "load": 2029871,
+     "neighbours": 4,
+     "neighbour_load": 5739664,
+     "ratio": 0.354
+    },
+    {
+     "zone": 13,
+     "name": "Battery Park City",
+     "load": 496373,
+     "neighbours": 3,
+     "neighbour_load": 1456793,
+     "ratio": 0.341
+    },
+    {
+     "zone": 74,
+     "name": "East Harlem North",
+     "load": 315496,
+     "neighbours": 4,
+     "neighbour_load": 1092393,
+     "ratio": 0.289
+    },
+    {
+     "zone": 186,
+     "name": "Penn Station/Madison Sq West",
+     "load": 2099740,
+     "neighbours": 5,
+     "neighbour_load": 7655572,
+     "ratio": 0.274
+    },
+    {
+     "zone": 88,
+     "name": "Financial District South",
+     "load": 237918,
+     "neighbours": 3,
+     "neighbour_load": 881377,
+     "ratio": 0.27
+    }
+   ],
+   "top_within_800_m": {
+    "JFK Airport": 15.29,
+    "LaGuardia Airport": 5.19,
+    "Upper West Side North": 0.39
+   }
+  },
+  "critical": {
+   "top": [
+    {
+     "zone": 236,
+     "name": "Upper East Side North",
+     "pagerank": 0.02703,
+     "rank_by_trips": 3
+    },
+    {
+     "zone": 237,
+     "name": "Upper East Side South",
+     "pagerank": 0.02496,
+     "rank_by_trips": 1
+    },
+    {
+     "zone": 161,
+     "name": "Midtown Center",
+     "pagerank": 0.02457,
+     "rank_by_trips": 2
+    },
+    {
+     "zone": 230,
+     "name": "Times Sq/Theatre District",
+     "pagerank": 0.02007,
+     "rank_by_trips": 4
+    },
+    {
+     "zone": 239,
+     "name": "Upper West Side South",
+     "pagerank": 0.01968,
+     "rank_by_trips": 10
+    },
+    {
+     "zone": 162,
+     "name": "Midtown East",
+     "pagerank": 0.01901,
+     "rank_by_trips": 5
+    },
+    {
+     "zone": 138,
+     "name": "LaGuardia Airport",
+     "pagerank": 0.01885,
+     "rank_by_trips": 16
+    },
+    {
+     "zone": 142,
+     "name": "Lincoln Square East",
+     "pagerank": 0.01873,
+     "rank_by_trips": 7
+    },
+    {
+     "zone": 170,
+     "name": "Murray Hill",
+     "pagerank": 0.0185,
+     "rank_by_trips": 8
+    },
+    {
+     "zone": 132,
+     "name": "JFK Airport",
+     "pagerank": 0.01805,
+     "rank_by_trips": 6
+    }
+   ],
+   "top5_by_threshold": {
+    "1": [
+     "Upper East Side North",
+     "Upper East Side South",
+     "Midtown Center",
+     "Times Sq/Theatre District",
+     "Murray Hill"
+    ],
+    "50": [
+     "Upper East Side North",
+     "Upper East Side South",
+     "Midtown Center",
+     "JFK Airport",
+     "Murray Hill"
+    ],
+    "365": [
+     "Upper East Side North",
+     "Upper East Side South",
+     "Midtown Center",
+     "Times Sq/Theatre District",
+     "Upper West Side South"
+    ],
+    "3650": [
+     "Upper East Side North",
+     "Upper East Side South",
+     "Midtown Center",
+     "Upper West Side South",
+     "Lincoln Square East"
+    ]
+   },
+   "spearman_with_trips": 0.992,
+   "lost_pct": {
+    "pagerank_top5": 33.8,
+    "busiest5": 34.6,
+    "random5_mean": 4.2,
+    "random5_p95": 11.7
+   }
+  },
+  "hours": [
+   {
+    "slot": "hafta içi şafak 04-06",
+    "trips": 250013,
+    "top": [
+     {
+      "zone": 132,
+      "name": "JFK Airport",
+      "share_pct": 16.71,
+      "rank_year": 6
+     },
+     {
+      "zone": 138,
+      "name": "LaGuardia Airport",
+      "share_pct": 11.59,
+      "rank_year": 16
+     },
+     {
+      "zone": 186,
+      "name": "Penn Station/Madison Sq West",
+      "share_pct": 9.06,
+      "rank_year": 9
+     },
+     {
+      "zone": 48,
+      "name": "Clinton East",
+      "share_pct": 8.83,
+      "rank_year": 13
+     },
+     {
+      "zone": 230,
+      "name": "Times Sq/Theatre District",
+      "share_pct": 7.87,
+      "rank_year": 4
+     }
+    ]
+   },
+   {
+    "slot": "hafta içi sabah 07-10",
+    "trips": 3352135,
+    "top": [
+     {
+      "zone": 161,
+      "name": "Midtown Center",
+      "share_pct": 11.11,
+      "rank_year": 2
+     },
+     {
+      "zone": 236,
+      "name": "Upper East Side North",
+      "share_pct": 10.77,
+      "rank_year": 3
+     },
+     {
+      "zone": 237,
+      "name": "Upper East Side South",
+      "share_pct": 9.66,
+      "rank_year": 1
+     },
+     {
+      "zone": 162,
+      "name": "Midtown East",
+      "share_pct": 9.31,
+      "rank_year": 5
+     },
+     {
+      "zone": 186,
+      "name": "Penn Station/Madison Sq West",
+      "share_pct": 7.03,
+      "rank_year": 9
+     }
+    ]
+   },
+   {
+    "slot": "hafta içi akşam 16-19",
+    "trips": 5559994,
+    "top": [
+     {
+      "zone": 237,
+      "name": "Upper East Side South",
+      "share_pct": 10.07,
+      "rank_year": 1
+     },
+     {
+      "zone": 161,
+      "name": "Midtown Center",
+      "share_pct": 9.65,
+      "rank_year": 2
+     },
+     {
+      "zone": 236,
+      "name": "Upper East Side North",
+      "share_pct": 9.56,
+      "rank_year": 3
+     },
+     {
+      "zone": 162,
+      "name": "Midtown East",
+      "share_pct": 7.01,
+      "rank_year": 5
+     },
+     {
+      "zone": 230,
+      "name": "Times Sq/Theatre District",
+      "share_pct": 6.86,
+      "rank_year": 4
+     }
+    ]
+   },
+   {
+    "slot": "hafta sonu gece 00-04",
+    "trips": 1486909,
+    "top": [
+     {
+      "zone": 79,
+      "name": "East Village",
+      "share_pct": 16.14,
+      "rank_year": 18
+     },
+     {
+      "zone": 249,
+      "name": "West Village",
+      "share_pct": 10.79,
+      "rank_year": 24
+     },
+     {
+      "zone": 148,
+      "name": "Lower East Side",
+      "share_pct": 10.35,
+      "rank_year": 36
+     },
+     {
+      "zone": 48,
+      "name": "Clinton East",
+      "share_pct": 7.77,
+      "rank_year": 13
+     },
+     {
+      "zone": 114,
+      "name": "Greenwich Village South",
+      "share_pct": 7.28,
+      "rank_year": 35
+     }
+    ]
+   }
+  ],
+  "communities": {
+   "sizes": [
+    165,
+    33,
+    27
+   ],
+   "modularity": 0.193,
+   "seeds": 50,
+   "counts": {
+    "3": 3,
+    "4": 47
+   },
+   "mean_ari_between_seeds": 0.997,
+   "districts": {
+    "in_main_district_pct": 54.2,
+    "ari": 0.225,
+    "ari_worst_seed": 0.211,
+    "groups": [
+     {
+      "district": "Queens",
+      "zones": 165,
+      "from_that_district": 63,
+      "others": 102
+     },
+     {
+      "district": "Manhattan",
+      "zones": 33,
+      "from_that_district": 32,
+      "others": [
+       "DUMBO/Vinegar Hill (Brooklyn)"
+      ]
+     },
+     {
+      "district": "Manhattan",
+      "zones": 27,
+      "from_that_district": 27,
+      "others": []
+     }
+    ]
+   }
+  },
+  "bridges": {
+   "hops": {
+    "top": [
+     "JFK Airport",
+     "LaGuardia Airport",
+     "East Village",
+     "Times Sq/Theatre District",
+     "Brooklyn Heights"
+    ],
+    "rank": {
+     "JFK Airport": 1,
+     "LaGuardia Airport": 2,
+     "East Harlem South": 36
+    }
+   },
+   "minutes": {
+    "top": [
+     "LaGuardia Airport",
+     "JFK Airport",
+     "Lower East Side",
+     "Downtown Brooklyn/MetroTech",
+     "Yorkville West"
+    ],
+    "rank": {
+     "JFK Airport": 2,
+     "LaGuardia Airport": 1,
+     "East Harlem South": 17
+    }
+   },
+   "inv_trips": {
+    "top": [
+     "JFK Airport",
+     "Times Sq/Theatre District",
+     "Midtown Center",
+     "Murray Hill",
+     "LaGuardia Airport"
+    ],
+    "rank": {
+     "JFK Airport": 1,
+     "LaGuardia Airport": 5,
+     "East Harlem South": 26
+    }
+   }
+  },
+  "threshold": {
+   "removed": "JFK Airport",
+   "zone": 132,
+   "rows": [
+    {
+     "min_trips": 1,
+     "edges": 42561,
+     "components": 1,
+     "cut_zones": 0,
+     "cut_trips": 0,
+     "cut_share_pct": 0.0
+    },
+    {
+     "min_trips": 10,
+     "edges": 19977,
+     "components": 2,
+     "cut_zones": 1,
+     "cut_trips": 100,
+     "cut_share_pct": 0.0003
+    },
+    {
+     "min_trips": 50,
+     "edges": 9673,
+     "components": 16,
+     "cut_zones": 15,
+     "cut_trips": 7687,
+     "cut_share_pct": 0.0217
+    },
+    {
+     "min_trips": 100,
+     "edges": 7259,
+     "components": 16,
+     "cut_zones": 15,
+     "cut_trips": 9565,
+     "cut_share_pct": 0.027
+    },
+    {
+     "min_trips": 365,
+     "edges": 4653,
+     "components": 27,
+     "cut_zones": 26,
+     "cut_trips": 105461,
+     "cut_share_pct": 0.2977
+    },
+    {
+     "min_trips": 1000,
+     "edges": 3327,
+     "components": 54,
+     "cut_zones": 53,
+     "cut_trips": 367918,
+     "cut_share_pct": 1.0385
+    },
+    {
+     "min_trips": 3650,
+     "edges": 1926,
+     "components": 41,
+     "cut_zones": 40,
+     "cut_trips": 699118,
+     "cut_share_pct": 1.9733
+    }
+   ]
+  },
+  "similar": {
+   "JFK Airport": {
+    "LaGuardia Airport": 0.91,
+    "Penn Station/Madison Sq West": 0.85,
+    "Garment District": 0.84
+   },
+   "LaGuardia Airport": {
+    "JFK Airport": 0.91,
+    "Penn Station/Madison Sq West": 0.87,
+    "Garment District": 0.86
+   }
+  },
+  "share_of_whole": {
+   "all_trips_pct": 13.7,
+   "zones": {
+    "JFK Airport": {
+     "own_pct": 19.6,
+     "neighbours_pct": 1.8
+    },
+    "LaGuardia Airport": {
+     "own_pct": 16.0,
+     "neighbours_pct": 4.4
+    }
+   }
+  }
+ }
+}

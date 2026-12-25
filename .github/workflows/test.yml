@@ -1,0 +1,31 @@
+# README'deki sayılar depodaki tablolardan her değişiklikte yeniden hesaplanır.
+# Ham veri isteyen testler (pytest -m slow) burada çalışmaz, 6,1 GB indirme ister.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-java@v6      # Spark ile Pandas'ı karşılaştıran test için
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-node@v7      # haritanın JavaScript'ini Python'la karşılaştıran test için
+        with:
+          node-version: "22"
+      - run: pip install -r requirements.txt "pyspark==3.5.7" setuptools
+      - run: pytest

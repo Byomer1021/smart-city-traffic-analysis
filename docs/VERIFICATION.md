@@ -1,343 +1,148 @@
-# Sonuçların Doğrulanması
+# Sayılar nereden geliyor, ne kadar dayanıklı
 
-Bu belge, midterm raporunda ve final sunumunda bildirilen sayıların ham veriyle
-yeniden hesaplanarak denetlenmesini kayda geçirir. Amaç iki soruyu kesin olarak
-cevaplamak:
+README'deki her sayı depodaki iki tablodan çıkıyor ve `pytest` onları her koşuda baştan hesaplıyor. Bu belge iki soruya cevap veriyor: bulguları bozmak için ne denendi ve v1'in sayıları neden değişti?
 
-1. Bildirilen sonuçlar bu repodaki kodla yeniden üretilebiliyor mu?
-2. Üretilemiyorsa fark nereden geliyor?
+v1'in kendi kontrol kaydı [VERIFICATION_V1.md](VERIFICATION_V1.md) içinde duruyor. Buradaki ölçümler 25 Aralık 2026'da, altı çekirdekli ve 16 GB bellekli bir dizüstünde yapıldı.
 
-**Doğrulama tarihi:** 21 Ağustos 2026
-**Veri kaynağı:** `data/nyc/yellow_tripdata_2023-{01..12}.parquet` — NYC TLC
-Yellow Taxi, 2023 tam yılı, doğrudan TLC CDN'inden indirilmiş orijinal dosyalar.
+## 1. Veri: 271,6 milyon satırdan çizgeye
 
----
+Kaynak, TLC'nin 2023 için yayımladığı 36 dosya. Sarı taksi, yeşil taksi, bir de Uber ve Lyft, on ikişer ay.
 
-## 1. Yöntem
+| Adım | Yolculuk |
+|---|---:|
+| Ham satır (sarı 38.310.226, yeşil 787.060, Uber ve Lyft 232.490.020) | 271.587.306 |
+| Temizlikten geçen | 270.537.978 |
+| İki ucu da şehirde olan | 260.413.753 |
+| Farklı iki bölge arasında olan | 243.535.546 |
+| Yılda en az 365 yolculuk yapılmış rotalarda olan, yani çizgeye giren | 239.877.117 |
 
-Doğrulama iki bağımsız yoldan yapıldı:
+Temizlik üç şeyi eliyor: mesafesi sıfır olan kayıt, süresi sıfır ya da beş saatten uzun olan kayıt, aynı bölgenin içinde 0,1 milden kısa kalan kayıt. "Bilinmeyen" (264) ve "New York dışı" (265) kimlikleri bir yer olmadığı için çizgede yok. JFK'den şehir dışına giden bir yolculuk yine de JFK'nin yükünden sayılıyor.
 
-**(a) Pipeline'dan bağımsız yeniden hesaplama.** 12 aylık Parquet dosyası
-ayrı bir betikle tek tek okundu, `traffic_analysis_generic.py` içindeki ETL
-filtreleri elle yeniden uygulandı ve OD çiftleri aylık olarak toplanıp
-birleştirildi. Bu, pipeline kodunda bir hata olsa bile yakalanmasını sağlar.
+Çizgede 258 bölge ve 30.870 yönlü rota var.
 
-**(b) Pipeline'ın kendisinin çalıştırılması.** Aynı veri
-`merge_months.py` ile tek Parquet'e birleştirilip
-`traffic_analysis_generic.py --city nyc --data ... --top-k 5` koşuldu.
+## 2. Bulgular ve onları bozma denemeleri
 
-İki yol da aynı sonucu verdi.
+### JFK ve LaGuardia komşularının yükünü ikiye katlar
 
----
+Bir bölgede başlayan ya da biten yolculuklar, bitişik bölgelerin toplamına bölünüyor. Sonuç 1'in üstündeyse komşuların yükü ikiye katlanıyor demek. JFK'de 11.810.301 yolculuk var, beş bitişik bölgesinin toplamı 4.484.221. LaGuardia'da 11.034.706, altı bitişik bölgesinde 7.469.663.
 
-## 2. Midterm raporu — tamamı doğrulandı
+| Ne değişti | JFK | LaGuardia | 1'i geçen başka bölge |
+|---|---:|---:|---|
+| Yayımlanan ayar | 2,63 | 1,48 | yok |
+| Komşuluk sınırı 30 m yerine 800 m | 1,46 | 1,29 | yok |
+| "Büyük bölge" sınırı %0,5 yerine %0,25 | 2,63 | 1,48 | Far Rockaway 1,17 |
+| "Büyük bölge" sınırı hiç yok | 2,63 | 1,48 | Far Rockaway 1,17 ve Broad Channel 21 |
+| Yalnız sarı taksi | 29,4 | 5,3 | yok |
 
-Midterm raporundaki her sayı, beşinci ondalık basamağa kadar yeniden üretildi.
+Broad Channel'a günde 62 yolculuk dokunuyor, tek komşusu da neredeyse ıssız. O 21 bir şey anlatmıyor. Newark, City Island, Roosevelt Adası ve Governor's Island'ın bitişik bölgesi olmadığı için oranları hesaplanamıyor.
 
-| Midterm raporu | Yeniden hesaplanan | Durum |
-|---|---|---|
-| Ham kayıt: 38.310.226 | 38.310.226 | ✅ |
-| Temizlenen: 909.157 (%2,4) | 909.157 (%2,37) | ✅ |
-| Kalan: 37.401.069 (%97,6) | 37.401.069 (%97,63) | ✅ |
-| Düğüm / kenar: 258 / 9.990 | 258 / 9.990 | ✅ |
-| Graftaki yolculuk: 35.420.777 | 35.420.777 | ✅ |
-| Yoğunluk: 0,1507 | 0,1507 | ✅ |
-| Topluluk: 3 (Louvain) | 3 — 182 / 44 / 32 | ✅ |
-| Çalışma süresi: 40,7 sn (t3.xlarge) | 34,0 sn (yerel, 12 çekirdek) | ✅ tutarlı |
+Sarı takside çıkan 29 kat, şehrin değil veri seçiminin sonucu. JFK'deki yolculukların %19,6'sını sarı taksiler yapıyor, bitişik bölgelerdekinin yalnız %1,8'ini. Kesrin üstü beşte bire inerken altı neredeyse yok oluyor.
 
-### PageRank ilk 5
+### Louvain ilçeleri buluyor
 
-| Sıra | Bölge | Midterm | Yeniden hesaplanan |
+ARI iki gruplamanın ne kadar örtüştüğünü ölçer. 1 birebir aynı, 0 rastgele demek.
+
+| Ne değişti | Topluluklar | Kendi ilçesinin grubunda | ARI |
+|---|---|---:|---:|
+| Yayımlanan ayar (kenar eşiği 365) | 67, 62, 56, 53, 20 | 240 / 258 | 0,847 |
+| Kenar eşiği 1 | 68, 62, 58, 53, 20 | 242 / 261 | 0,841 |
+| Kenar eşiği 50 | 68, 62, 57, 52, 20 | 240 / 259 | 0,842 |
+| Kenar eşiği 3.650 | 62, 61, 56, 52, 18 | 229 / 249 | 0,821 |
+| 50 tohumun ilçelere en az benzeyeni | | | 0,725 |
+| Yalnız sarı taksi | 165, 33, 27 | 122 / 225 | 0,225 |
+
+Yayımlanan çözüm 50 koşunun modülerliği en yüksek olanı. İlçelere benzerliğe bakılarak seçilmedi. Koşuların 36'sı beş topluluk buluyor, 14'ü Staten Island'ı Queens'e katıp dörtte kalıyor. Koşular birbirleriyle ortalama 0,939 örtüşüyor.
+
+İlçesinden ayrılan 18 bölge var. Harlem'den Inwood'a kadar kuzey Manhattan'ın 14 bölgesi Bronx'la çıkıyor. Ridgewood Brooklyn'e, Roosevelt Adası Queens'e, LaGuardia ile Newark da Manhattan'a katılıyor.
+
+### En önemli bölge saate göre değişiyor
+
+Yüzdeler, o dilimdeki yolculukların ne kadarının bölgede başladığını ya da bittiğini gösteriyor.
+
+| Dilim | 1. | 2. | 3. |
 |---|---|---|---|
-| 1 | Upper East Side North | 0,02573 | 0,025732 ✅ |
-| 2 | Upper East Side South | 0,02382 | 0,023821 ✅ |
-| 3 | Midtown Center | 0,02345 | 0,023445 ✅ |
-| 4 | JFK Airport | 0,02260 | 0,022602 ✅ |
-| 5 | Murray Hill | 0,01918 | 0,019183 ✅ |
+| Bütün yıl | JFK %4,4 | LaGuardia %4,1 | Midtown Center %3,2 |
+| Hafta içi 04-06 | JFK %13,6 | LaGuardia %12,6 | Newark %3,4 |
+| Hafta içi 07-10 | LaGuardia %4,3 | Midtown Center %4,0 | JFK %3,5 |
+| Hafta içi 16-19 | LaGuardia %4,2 | JFK %4,1 | Midtown Center %4,0 |
+| Hafta sonu 00-04 | East Village %6,9 | Lower East Side %5,5 | Bushwick South %3,9 |
 
-### Darboğaz simülasyonu
+Şafakta ve hafta sonu gecesi fark açık. İş saatlerinde ilk üç birbirine çok yakın, o yüzden sıralarına fazla anlam yüklenmemeli.
 
-| | Midterm | Yeniden hesaplanan |
-|---|---|---|
-| 1. düğüm sonrası akış kaybı | %8,2 | %8,2 ✅ |
-| 5 düğüm sonrası kümülatif kayıp | %34,1 | %34,1 ✅ |
-| Bileşen sayısı | 1 → 16 | 1 → 16 ✅ |
-| Parçalanmanın olduğu adım | 4 (JFK Airport) | 4 (JFK Airport) ✅ |
+### PageRank burada saymaktan fazlasını söylemiyor
 
-**Sonuç:** Midterm raporu güvenilirdir ve bu repodan uçtan uca yeniden
-üretilebilir.
+| Çıkarılan beş bölge | Kaybolan akış |
+|---|---:|
+| PageRank'in ilk beşi | %16,9 |
+| En çok yolculuk yapılan beş bölge | %17,5 |
+| Rastgele beş bölge, 2.000 çekilişin ortalaması | %3,8 |
+| Rastgele beş bölge, 95. yüzdelik | %6,9 |
 
----
+İki sıralamanın Spearman korelasyonu 0,924. PageRank'in ilk beşi 1, 50, 365 ve 3.650 eşiklerinde aynı beş bölge. Göze çarpan tek fark Crown Heights North: yolculuk sayısında 16., PageRank'te 4.
 
-## 3. Final sunumu — düzeltilmesi gereken sayılar
+Kaybolan akış, çıkan bölgelere dokunan yolculukların payı. Yolcunun başka bir yere gitmesi hesaba katılmıyor, yani bu bir üst sınır.
 
-Sunumdaki bazı değerler hiçbir filtre kombinasyonuyla yeniden üretilemedi.
+## 3. Ölçülen ama bulgu diye yazılmayanlar
 
-| Sunum | Gerçek değer | Not |
-|---|---|---|
-| 35,9M yolculuk | **35.420.777** (35,4M) | Aşağıdaki tarama bakınız |
-| 10.368 rota | **9.990** | Hiçbir eşik/filtre kombinasyonu 10.368 vermiyor |
-| 10 GB Parquet (Snappy) | **607 MB** ham, 810 MB dönüştürülmüş | Diskteki gerçek boyut |
-| Motor: PySpark + GraphFrames | Sayılar **Pandas + NetworkX** çıktısı | §5 |
-| "NetworkX ✗ OOM (16 GB yetmez)" | 16 GB'lik makinede 34 sn'de tamamlandı | §5 |
-| Topluluk: Label Propagation | Bildirilen 182/44/32 **Louvain** sonucu | §5 |
-| JFK betweenness = 1,00 (1. sıra) | **0,96 — 2. sıra** | §4 |
-| Kapak: "BIG DATA ANALYTICS · 2025" | Proposal Mart 2026, midterm Nisan 2026 | Yıl hatası |
+**Köprü sırası.** Betweenness bir uzaklık ister, hangi uzaklığın doğru olduğu ise bu veriden belli değil. Üç makul tanım üç ayrı birinci veriyor.
 
-### 10.368 kenar araması
+| Uzaklık | İlk üç | East Harlem South |
+|---|---|---:|
+| Adım sayısı | JFK, Bay Ridge, LaGuardia | 31. |
+| Ortalama dakika | Bay Ridge, Sunset Park West, Financial District South | 107. |
+| 1 / yolculuk sayısı | LaGuardia, JFK, Park Slope | 20. |
 
-Kenar eşiği ve öz-döngü politikası tarandı; hiçbiri 10.368 üretmiyor:
+**JFK çıkınca kalan parça sayısı.** v1'in 16'sı ikinci satırda, 50 eşiğinin altında duruyor. Kopan 15 bölgenin bütün yolculukları sarı taksi akışının %0,02'si kadar.
 
-| Eşik | Öz-döngü atılmış | Öz-döngü dahil |
-|---|---|---|
-| ≥ 40 | 11.030 | 11.202 |
-| ≥ 45 | 10.471 | 10.641 |
-| **≥ 50 (kodda kullanılan)** | **9.990** | 10.154 |
-| ≥ 55 | 9.569 | 9.729 |
-| ≥ 60 | 9.215 | 9.372 |
+| Kenar eşiği (yılda) | 1 | 10 | 50 | 100 | 365 | 1.000 | 3.650 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Bütün yolculuklar | 1 | 2 | 2 | 1 | 1 | 1 | 1 |
+| Yalnız sarı taksi | 1 | 2 | 16 | 16 | 27 | 54 | 41 |
 
-### 35,9M yolculuk araması
+Bütün yolculuklarda görülen ikinci parça tek bir bölge: 10 eşiğinde Governor's Island, 50 eşiğinde Jamaica Bay.
 
-| Filtre varyantı | Kalan satır | Kenar | Graftaki akış |
-|---|---|---|---|
-| Yalnız `distance > 0` | 37.536.769 | 10.014 | 35.453.922 |
-| `distance > 0` + `dur > 0` | 37.533.491 | 9.999 | 35.451.332 |
-| **Kodda kullanılan ETL** | **37.401.069** | **9.990** | **35.420.777** |
-| + `fare > 0` | 37.080.492 | 9.924 | 35.135.474 |
-| + `passenger > 0` | 35.819.388 | 9.243 | 33.907.204 |
+**Birbirine benzeyen bölgeler.** JFK'ye en çok benzeyen bölge LaGuardia (0,81). LaGuardia'ya en çok benzeyen ise Penn Station (0,85), JFK onun ilk üçüne giremiyor. Yani "havalimanları birbirine benziyor" cümlesi yarım doğru.
 
-35,9M'ye en yakın değer `passenger_count > 0` filtresi sonrası kalan **satır**
-sayısıdır (35.819.388). Ancak bu, grafa giren yolculuk sayısı değildir ve o
-varyant 9.243 kenar üretir — sunumdaki 10.368 ile de uyuşmaz.
+## 4. v1 neden yanıldı
 
-**Öneri:** Sunumda 35,9M yerine **35,4M**, 10.368 yerine **9.990**, 10 GB
-yerine **~600 MB** yazılmalı. Bu değerler hem midterm raporuyla hem de
-repodaki kodla tutarlıdır.
-
----
-
-## 4. Betweenness: bulunan ve düzeltilen hata
-
-### Belirti
-
-Midterm raporu JFK Airport için normalize betweenness **0,74**, final sunumu
-**1,00 (1. sıra)** diyor. Aynı veri, aynı graf, iki farklı sayı.
-
-### Sebep
-
-`compute_centrality()` şöyle çağırıyordu:
-
-```python
-nx.betweenness_centrality(G, weight="weight", k=min(100, G.number_of_nodes()))
-```
-
-258 düğümlü grafta `k=100`, betweenness'ın **rastgele örneklemeli yaklaşık**
-hesaplanması demektir. `seed` parametresi verilmediği için her koşuda farklı
-100 kaynak düğüm seçilir.
-
-### Kanıt
-
-Aynı graf üzerinde, düzeltmeden önce dört ardışık koşu:
-
-| Koşu | JFK (norm.) | East Harlem South (norm.) | 1. sıra |
-|---|---|---|---|
-| 1 | 1,00 | 0,77 | JFK Airport |
-| 2 | 0,82 | 1,00 | East Harlem South |
-| 3 | 0,95 | 1,00 | East Harlem South |
-| 4 | 0,93 | 1,00 | East Harlem South |
-
-JFK'nin ham skoru koşular arasında 0,0645–0,0765 bandında, yaklaşık %18
-oynuyordu. Midterm ile sunum arasındaki fark bir hesaplama hatası değil,
-aynı kararsız yaklaşımdan alınmış iki farklı çekilişti.
-
-### Düzeltme
-
-1000 düğüme kadar tam (deterministik) hesap; üstünde sabit `seed` ile örnekleme:
-
-```python
-n = G.number_of_nodes()
-if n <= 1000:
-    betweenness = nx.betweenness_centrality(G, weight="weight")
-else:
-    betweenness = nx.betweenness_centrality(G, weight="weight", k=500, seed=42)
-```
-
-Düzeltme sonrası üç ardışık koşu birebir aynı sonucu verdi
-(JFK = 0,064050, East Harlem South = 0,066492).
-
-### Düzeltilmiş betweenness sıralaması
-
-| Sıra | Bölge | Betweenness | Norm. | PageRank sırası |
-|---|---|---|---|---|
-| 1 | East Harlem South | 0,06649 | 1,00 | 17 |
-| 2 | JFK Airport | 0,06405 | 0,96 | 4 |
-| 3 | LaGuardia Airport | 0,04567 | 0,69 | 12 |
-| 4 | Jamaica | 0,03754 | 0,56 | 65 |
-| 5 | East New York | 0,03689 | 0,55 | 51 |
-
-### Bulguya etkisi
-
-Sunumdaki "JFK Paradoksu" başlığı **düzeltilmiş haliyle de geçerli**, ama
-ifadesi değişmeli:
-
-- JFK PageRank'ta 4., betweenness'ta **2.** (1. değil). Aradaki fark hâlâ
-  belirgin ve köprü rolünü destekliyor.
-- Paradoksun **en uç örneği aslında East Harlem South**: PageRank'ta 17.,
-  betweenness'ta 1. Hacim düşük, geçiş rolü en yüksek. Bu, "PageRank tek başına
-  yetmez" tezini JFK'den daha güçlü anlatıyor.
-- JFK için **en sağlam kanıt betweenness değil, simülasyondur**: JFK
-  çıkarıldığında ağ 1 bileşenden 16 bileşene düşüyor. Bu ölçüm deterministiktir,
-  örneklemeden etkilenmez ve her koşuda aynıdır.
-
-**Öneri:** Sunumdaki manşeti betweenness sayısı yerine simülasyon sonucuna
-dayandırın. "JFK çıkarıldığında ağ 16 parçaya bölünüyor" cümlesi hem daha
-çarpıcı hem de tamamen tekrar üretilebilir.
-
----
-
-## 5. Motor uyuşmazlığı: NetworkX mi, GraphFrames mi?
-
-Sunum sonuçların PySpark + GraphFrames ile üretildiğini söylüyor. Kanıtlar
-aksini gösteriyor:
-
-1. **Sayılar lokal pipeline'ınkiyle birebir aynı.** 258 düğüm / 9.990 kenar /
-   35.420.777 yolculuk / 0,1507 yoğunluk — hepsi `traffic_analysis_generic.py`
-   çıktısı.
-
-2. **Spark pipeline farklı bir graf üretir.** `spark_traffic_pipeline.py`
-   ETL'inde lokal sürümde bulunmayan iki filtre var:
-   `fare_amount > 0` ve `passenger_count > 0`. Bu filtrelerle graf
-   **258 düğüm / 9.183 kenar / 33.629.117 yolculuk / 0,1385 yoğunluk** olur.
-   Bildirilen sayılar bunlar değil.
-
-3. **Topluluk algoritması uyuşmuyor.** Sunum "Label Propagation" diyor, ama
-   bildirilen 182/44/32 bölünmesi midterm'in Louvain sonucuyla aynı. İki farklı
-   algoritmanın birebir aynı bölünmeyi vermesi beklenmez.
-
-4. **OOM iddiası tutmuyor.** Sunum NetworkX'in 35,9M satırda 16 GB RAM ile
-   patladığını söylüyor. Aynı iş 16 GB'lik bir makinede 34 saniyede tamamlandı.
-   Midterm'in kendisi de "40,7 saniyede bitti" diyor.
-
-**Öneri:** Sunumda anlatı şöyle düzeltilmeli: analiz **Pandas + NetworkX ile
-AWS EC2 t3.xlarge üzerinde** çalıştırıldı; PySpark + GraphFrames pipeline'ı
-daha büyük veri setleri için **yazıldı ve repoda mevcut**, ancak bildirilen
-sonuçları üreten motor değil. Bu, projenin değerini düşürmez — 38,3M kayıt tek
-düğümde 34 saniyede işlenmişse bu kendi başına anlamlı bir mühendislik
-sonucudur ve dürüst anlatım savunması çok daha kolaydır.
-
----
-
-## 6. Küçük tutarsızlıklar
-
-| Konu | Durum |
+| Hata | Ne yaptı |
 |---|---|
-| Bölge sayısı | Proposal 263, midterm "265 zone with centroid coordinates from shapefiles". Gerçek: `taxi_zone_lookup.csv` 265 satır, shapefile centroid'i 263 satır. Midterm cümlesi iki kaynağı birleştirmiş. Grafa giren düğüm sayısı 258. |
-| "2,5 GB on disk" (midterm) | Ham Parquet 607 MB. Ham + dönüştürülmüş + birleşik sayılırsa ~2,2 GB, o hâlde savunulabilir. |
-| Sunum slayt 10 "CUMULATIVE LOSS" | −%8,2 / −%7,4 / −%5,2 değerleri kümülatif değil, 1./3./5. adımların tek tek düşüşleri. Toplam ~%34 doğru, başlık yanlış. |
-| Louvain sürüm duyarlılığı | `seed=42` verilmesine rağmen sonuç NetworkX sürümüne ve düğüm ekleme sırasına duyarlı. Pipeline üzerinden 182/44/32, bağımsız betikte 181/46/31 çıktı. Toplam 258 her ikisinde de doğru. |
-| Node2Vec sonuçları | Sunum slayt 13'teki skorlar ölçüm değildi; şimdi ölçüldü ve **iddiayı doğrulamıyor**. Ayrıntı: §7 |
+| Yalnız sarı taksi okunuyordu | Kayıtlı yolculukların %13,7'si. Yükünün %90'ı Manhattan'da, bütün yolculuklarda bu pay %47 |
+| Betweenness'a yolculuk sayısı uzaklık diye veriliyordu | En yoğun rota en uzun, yılda 50 yolculuklu rota en kısa sayıldı. East Harlem South'un birinciliği buradan |
+| `G.to_undirected()` iki yönün yolculuklarını toplamıyor, birini tutuyor | Louvain yolculukların %48,5'ini hiç görmedi |
+| 264 ve 265 çizgede birer bölgeydi | 296.167 yolculuk gerçek olmayan bir düğüme bağlandı |
+| Kenar eşiğinin sonucu değiştirip değiştirmediğine bakılmadı | "16 parça" manşet oldu |
+| Node2Vec tek koşuyla raporlandı | Aynı ayarla sekiz koşuda ilk beş komşu ortalama %29 örtüşüyor. LaGuardia, JFK'nin listesinde 4. ile 52. sıra arasında geziyor |
+| Spark sürümü ayrıca yazılmıştı | İki ek filtre, ağırlıksız PageRank, Louvain yerine etiket yayılımı. Üstelik 12 aylık dosyada hata verip duruyordu |
 
----
+Veri aynı kalıp yalnız kod düzelseydi ne olurdu? Sarı takside doğru uzaklıkla birinci JFK ya da LaGuardia çıkıyor, East Harlem South üç tanımda 3., 5. ve 10. oluyor. Upper East Side North ise yine birinci kalıyor, 16 parça da yine 16. Yani hatanın bir kısmı koddaydı, bir kısmı veride, bir kısmı da eşikte.
 
-## 7. Node2Vec: ölçülen sonuç sunumla uyuşmuyor
+v1'in sayıları bugünkü kodla hâlâ üretilebiliyor: 258 bölge, 9.990 kenar, 35.420.777 yolculuk, aynı ilk beş, %34,1. Bunu `test_v1_graph_is_still_reproduced` denetliyor. Çekirdek yeniden yazılırken başka bir şeyin kaymadığı böyle biliniyor.
 
-Sunumun 13. slaytı şu soruyu soruyor: *"JFK Airport'a en çok hangi bölgeler
-benziyor?"* ve cevabı **LaGuardia 0,88 / Penn Station 0,71 / Times Sq 0,65**
-olarak veriyor. Slayt bunu dürüstçe "Expected Answer (sanity check)" diye
-etiketlemiş — yani beklenti, ölçüm değil. Sonuç şöyle yorumlanmış:
-*"Algoritma havalimanlarını birbirine benzer buluyor — model doğru çalışıyor."*
+## 5. Pandas ve Spark aynı tabloyu veriyor
 
-21 Ağustos 2026'da gerçekten çalıştırıldı.
+İki yol da 271,6 milyon satırdan 2.420.211 satırlık tabloyu çıkarıyor. Tablolar son yolculuğa ve son saniyeye kadar aynı.
 
-### Önce iki hata çıktı
+| | Süre |
+|---|---:|
+| Pandas, dosyaları parça parça okuyarak | 262 sn |
+| Spark 3.5.7, yerel, 8 iş parçacığı, 6 GB bellek | 177 sn |
 
-**1. Graf çok seyrekti.** `gnn_node2vec.py` girdi olarak `map_data.json`
-alıyordu; o dosya harita okunabilirliği için yalnızca **en yoğun 300 rotayı**
-taşıyor. Sonuç: 258 düğümün **217'si (%84) izole**, ortalama derece 2,3, graf
-218 parçaya bölünmüş. İzole düğümden yapılan rastgele yürüyüş tek düğümlük
-"cümle" üretiyor ve Word2Vec anlamlı bir şey öğrenemiyor — tüm benzerlik
-skorları `1.000` çıkıyordu.
+Spark'ın açılışı eklenince 185 saniye oluyor. `tests/test_spark_parity.py` aynı karşılaştırmayı küçük bir örnekle her test koşusunda yapıyor. O örnekte kuralların tam sınırına düşen değerler ve boş kayıtlar da var.
 
-Çözüm: modüle `--data` bayrağı eklendi. Verildiğinde gömme, ham yolculuk
-verisinden kurulan **tam graf** (258 düğüm, 9.990 kenar) üzerinde eğitiliyor.
-İzole düğüm oranı yüksekse artık uyarı basılıyor.
+## 6. Doğrulanmayanlar
 
-**2. Düğüm kimlikleri tip değiştiriyordu.** `node2vec` kütüphanesi düğüm
-kimliklerini kendi içinde float'a çevirip sözlükte `"236.0"` gibi anahtarlar
-üretiyor; kod ise `model.wv[str(236)]` arıyordu ve `KeyError` alıyordu. Graf
-eğitimden önce string kimliklere sabitlenerek giderildi.
+- Kapanma oranı gerçek bir kapanmayla karşılaştırılmadı.
+- Spark bir kümede, S3'te ya da HDFS'te çalıştırılmadı.
+- `setup_and_run.sh`'in yeni hâli bir sunucuda denenmedi.
+- Bütün sayılar 2023'ten. Başka bir yılda aynı iki bölgenin öne çıkıp çıkmadığına bakılmadı.
 
-### Ölçülen sonuç
-
-| | Sunumdaki beklenti | Ölçülen |
-|---|---|---|
-| 1. sıra | LaGuardia Airport — 0,88 | **Ozone Park — 0,842** |
-| 2. sıra | Penn Station — 0,71 | Whitestone — 0,840 |
-| 3. sıra | Times Sq/Theatre — 0,65 | Heartland Village/Todt Hill — 0,835 |
-| 4. sıra | — | Willets Point — 0,832 |
-| 5. sıra | — | Glendale — 0,828 |
-
-**LaGuardia gerçekte 13. sırada, 0,816 ile.** 258 bölge içinde ilk %5 — yani
-yüksek, ama en yüksek değil. Sunumdaki "sanity check geçti" yorumu bu hâliyle
-savunulamaz.
-
-### Bu neden beklenen bir sonuç
-
-Node2Vec **işlevsel** değil **konumsal** benzerlik ölçer: bir düğümün ağ
-içindeki komşuluk yapısını kodlar. JFK'nin akış ağındaki komşuları Queens'in
-dış bölgeleridir — Ozone Park havalimanının hemen bitişiğinde, Willets Point ve
-Whitestone da Queens'te. Yani algoritma "JFK, bu Queens bölgelerinin durduğu
-yerde duruyor" diyor ve bu yapısal olarak doğru.
-
-Bu sonuç projenin ana bulgusuyla da tutarlıdır: JFK'nin dış ilçe ağına gömülü
-olması, tam da çıkarıldığında ağın 16 parçaya bölünmesinin sebebidir. Louvain'in
-JFK'yi 182 bölgelik "dış ilçeler + havalimanları" topluluğuna (T1) koyması da
-aynı şeyi söylüyor.
-
-`results/new_york_city/07_gnn_embeddings.png` figüründe bu görülebilir: sağ
-panelde PageRank'ta ilk 10'a giren bölgeler sıkı bir Manhattan kümesi
-oluştururken, **#4 (JFK) bu kümenin tamamen dışında, tek başına** durmaktadır.
-Top-10 içinde Manhattan kümesine ait olmayan tek düğüm odur.
-
-**Öneri:** Slayt 13 ölçülen değerlerle güncellenmeli ve yorum
-"havalimanları birbirine benziyor" yerine "Node2Vec konumsal benzerlik ölçüyor;
-JFK'yi dış ilçe ağına ait gösteriyor — köprü rolünün ve parçalanma bulgusunun
-bağımsız bir doğrulaması" şeklinde değiştirilmeli. Bu hâliyle bulgu daha güçlü.
-
----
-
-## 8. Yeniden üretim
+## 7. Baştan üretmek için
 
 ```bash
-# 1) Bağımlılıklar
 pip install -r requirements.txt
-
-# 2) 12 aylık TLC verisini indir ve dönüştür
-#    (setup_and_run.sh MONTHS=12 ile bunu otomatik yapar)
-for m in 01 02 03 04 05 06 07 08 09 10 11 12; do
-  python local_pipeline/convert_data.py \
-    --input  data/nyc/yellow_tripdata_2023-$m.parquet \
-    --output data/nyc/formatted/nyc_trips_2023_$m.parquet \
-    --mapping config/sample_mapping_nyc_tlc.json
-done
-
-# 3) Birleştir
-python local_pipeline/merge_months.py \
-  --input-glob "data/nyc/formatted/nyc_trips_2023_[0-1][0-9].parquet" \
-  --output data/nyc/formatted/nyc_trips_2023_all.parquet
-
-# 4) Analiz
-python local_pipeline/traffic_analysis_generic.py \
-  --city nyc --data data/nyc/formatted/nyc_trips_2023_all.parquet --top-k 5
-
-# 5) Harita verisi
-python local_pipeline/export_map_data.py \
-  --city nyc --data data/nyc/formatted/nyc_trips_2023_all.parquet
+pytest            # bütün sayılar depodaki iki tablodan
+pytest -m slow    # iki tablo ham dosyalardan, 6,1 GB indirilmiş olmalı
 ```
 
-Windows'ta çalıştırıyorsanız önce `set PYTHONUTF8=1` yapın; scriptler konsola
-Unicode kutu karakterleri basıyor ve `cp1254` kod sayfasında hata veriyor.
-
-Beklenen çıktı: 258 düğüm, 9.990 kenar, 35.420.777 yolculuk, yoğunluk 0,1507,
-3 topluluk (182/44/32), ilk düğümde %8,2 akış kaybı, beş düğümde %34,1 ve
-JFK Airport çıkarıldığında 1 → 16 bileşen.
+Ham dosyaları `setup_and_run.sh` indiriyor. Tek tek indirmek isteyen için adresler [TLC'nin sayfasında](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page).

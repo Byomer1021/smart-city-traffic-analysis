@@ -15,7 +15,12 @@ Thumbs.db
 data/nyc/*.parquet
 data/nyc/formatted/
 data/nyc/taxi_zones/
-data/nyc/taxi_zones.zip
+# 271,6 milyon satirin saat kirilimli toplami (10 MB) ve sari taksi parcasi (2,4 MB) repoda durur:
+# butun sayilar 6 GB'lik ham veri indirilmeden yeniden uretilir
+!data/nyc/by_hour_2023.parquet
+!data/nyc/by_hour_2023_yellow.parquet
+spark-warehouse/
+metastore_db/
 results/**
 !results/.gitkeep
 
@@ -25,7 +30,7 @@ results/**
 !results/new_york_city/
 !results/new_york_city/*.png
 !results/new_york_city/map_data.json
-!results/new_york_city/embeddings_summary.json
+!results/new_york_city/findings.json
 
 # Generated plots at root
 # NOT: bas taraftaki "/" olmadan bu desenler her dizinde eslesiyordu ve

@@ -6,6 +6,11 @@
 **Öğrenciler:** Ömer Can Atlı, Kamil Duru
 **Depo:** https://github.com/Byomer1021/smart-city-traffic-analysis
 
+> **Bu, derse teslim edilen v1 raporu.** Metin ve sayılar o günkü hâliyle duruyor, şekiller de o günkü
+> commit'ten geliyor ([cddf5b6](https://github.com/Byomer1021/smart-city-traffic-analysis/tree/cddf5b6)).
+> Proje sonradan bütün taksi, Uber ve Lyft yolculuklarıyla yeniden yapıldı ve buradaki ana bulgular ayakta
+> kalmadı. Güncel sonuçlar [README](../README.md) içinde, nedenleri [VERIFICATION.md](VERIFICATION.md) §4'te.
+
 ---
 
 ## Özet
@@ -199,7 +204,7 @@ Betweenness, bir düğümün başka düğüm çiftleri arasındaki en kısa yoll
 > koşuya değişen sonuçlar üretiyordu. Ara raporla final sunumu arasındaki JFK
 > betweenness farkının (0,74 → 1,00) kaynağı budur. Mevcut sürüm 1000 düğüme
 > kadar tam hesap yapar ve deterministiktir. Ayrıntı:
-> [VERIFICATION.md](VERIFICATION.md) §4.
+> [VERIFICATION_V1.md](VERIFICATION_V1.md) §4.
 
 ### 4.5 Topluluk tespiti
 
@@ -247,7 +252,7 @@ altındadır.
 pipeline'ı daha büyük veri setleri için yazılmış ve repoda mevcuttur; ancak bu
 raporda bildirilen sayıları üreten motor değildir. İki motorun ETL filtreleri
 farklı olduğundan sonuçları da birebir aynı olmaz (bkz.
-[VERIFICATION.md](VERIFICATION.md) §5).
+[VERIFICATION_V1.md](VERIFICATION_V1.md) §5).
 
 38,3 milyon kaydın tek bir düğümde 40 saniyenin altında işlenebilmesi, bu veri
 ölçeğinde dağıtık hesaplamanın zorunlu olmadığını gösteren kendi başına anlamlı
@@ -277,7 +282,7 @@ centroid üretimi → şema dönüşümü → aylık birleştirme → analiz →
 
 ### 6.2 En kritik bölgeler
 
-![Ana dashboard](../results/new_york_city/01_dashboard.png)
+![Ana dashboard](https://raw.githubusercontent.com/Byomer1021/smart-city-traffic-analysis/cddf5b6/results/new_york_city/01_dashboard.png)
 
 *Şekil 1 — Dört panel: en kritik 15 bölge, darboğaz simülasyon eğrisi,
 PageRank–betweenness dağılımı ve topluluk dağılımı.*
@@ -296,7 +301,7 @@ sıradadır.
 
 ### 6.3 Merkezilik karşılaştırması: hacim ≠ kritiklik
 
-![Merkezilik ısı haritası](../results/new_york_city/04_centrality_heatmap.png)
+![Merkezilik ısı haritası](https://raw.githubusercontent.com/Byomer1021/smart-city-traffic-analysis/cddf5b6/results/new_york_city/04_centrality_heatmap.png)
 
 *Şekil 2 — İlk 20 bölge için normalize PageRank, betweenness, in-degree ve
 out-degree.*
@@ -322,7 +327,7 @@ sorundur, sistemik değil.
 
 ### 6.4 Darboğaz simülasyonu
 
-![Simülasyon detayı](../results/new_york_city/03_simulation_detail.png)
+![Simülasyon detayı](https://raw.githubusercontent.com/Byomer1021/smart-city-traffic-analysis/cddf5b6/results/new_york_city/03_simulation_detail.png)
 
 *Şekil 3 — Kalan kapasite, ağ parçalanması ve ortalama en kısa yol.*
 
@@ -351,7 +356,7 @@ yeri doldurulamaz** olduğunu gösterir.
 
 ### 6.5 Topluluk yapısı
 
-![Coğrafi harita](../results/new_york_city/06_geo_map.png)
+![Coğrafi harita](https://raw.githubusercontent.com/Byomer1021/smart-city-traffic-analysis/cddf5b6/results/new_york_city/06_geo_map.png)
 
 *Şekil 4 — 258 bölge centroid koordinatlarında; düğüm boyutu PageRank,
 renk topluluk üyeliği.*
@@ -373,7 +378,7 @@ Manhattan'ın küçük ama yoğun çekirdeğinde toplanmıştır.
 
 ### 6.6 Ağ topolojisi ve dağılımlar
 
-![Ağ topolojisi](../results/new_york_city/02_network_topology.png)
+![Ağ topolojisi](https://raw.githubusercontent.com/Byomer1021/smart-city-traffic-analysis/cddf5b6/results/new_york_city/02_network_topology.png)
 
 *Şekil 5 — PageRank'a göre ilk 40 bölge, coğrafi konumda, ağırlıklı kenarlarla.*
 
@@ -381,7 +386,7 @@ Görselleştirme JFK ve LaGuardia'yı Manhattan kümesinden coğrafi olarak kopu
 ama yoğun biçimde bağlı düğümler olarak göstermektedir. Bu, §6.4'teki
 parçalanma bulgusunun görsel karşılığıdır.
 
-![Dağılımlar](../results/new_york_city/05_distributions.png)
+![Dağılımlar](https://raw.githubusercontent.com/Byomer1021/smart-city-traffic-analysis/cddf5b6/results/new_york_city/05_distributions.png)
 
 *Şekil 6 — Kenar ağırlığı (log ölçek) ve düğüm derece dağılımı.*
 
@@ -393,7 +398,7 @@ yapıdır.
 
 ### 6.7 Node2Vec gömmeleri — konumsal benzerlik
 
-![Node2Vec gömmeleri](../results/new_york_city/07_gnn_embeddings.png)
+![Node2Vec gömmeleri](https://raw.githubusercontent.com/Byomer1021/smart-city-traffic-analysis/cddf5b6/results/new_york_city/07_gnn_embeddings.png)
 
 *Şekil 7 — 128 boyutlu Node2Vec gömmelerinin t-SNE ile 2 boyuta indirilmiş
 hâli. Solda topluluk üyeliğine, sağda PageRank kritiklik skoruna göre
@@ -438,7 +443,7 @@ Bu, §6.4'teki parçalanma bulgusunun bağımsız bir doğrulamasıdır. JFK, Ma
 > Not: LaGuardia Airport, JFK'ye benzerlik sıralamasında 258 bölge içinde
 > 13. sıradadır (0,816) — yüksek ama en yüksek değil. Havalimanlarının
 > birbirine en çok benzeyen bölgeler olduğu beklentisi ölçümle
-> doğrulanmamıştır; ayrıntı [VERIFICATION.md](VERIFICATION.md) §7.
+> doğrulanmamıştır; ayrıntı [VERIFICATION_V1.md](VERIFICATION_V1.md) §7.
 
 ---
 
@@ -492,7 +497,7 @@ talebin bir kısmı komşu bölgelere kayacaktır.
 
 **Kenar eşiği keyfîdir.** `trip_count >= 50` eşiği gürültüyü azaltır ama düşük
 hacimli fakat yapısal olarak önemli olabilecek rotaları da eler. Eşik
-duyarlılığı analizi yapılmamıştır (bkz. [VERIFICATION.md](VERIFICATION.md) §3).
+duyarlılığı analizi yapılmamıştır (bkz. [VERIFICATION_V1.md](VERIFICATION_V1.md) §3).
 
 **Louvain sürüm duyarlıdır.** `seed = 42` verilmesine rağmen topluluk
 bölünmesi NetworkX sürümüne ve düğüm ekleme sırasına duyarlıdır; 182/44/32
@@ -545,8 +550,8 @@ ağının ötesine geçip gerçek bir şehir hareketlilik ağı kurulmasını sa
 ## 10. Yeniden Üretim
 
 Bu rapordaki tüm sayılar ve şekiller aşağıdaki komutlarla yeniden üretilebilir.
-Adım adım rehber ve beklenen çıktı için [VERIFICATION.md](VERIFICATION.md) §8,
-modül parametreleri için [MODULES.md](MODULES.md).
+Adım adım rehber ve beklenen çıktı için [VERIFICATION_V1.md](VERIFICATION_V1.md) §8,
+modül parametreleri için [MODULES.md](https://github.com/Byomer1021/smart-city-traffic-analysis/blob/cddf5b6/docs/MODULES.md).
 
 ```bash
 pip install -r requirements.txt
