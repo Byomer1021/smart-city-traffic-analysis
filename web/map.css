@@ -1,0 +1,65 @@
+/* Kapatma haritasının görünümü. Renkler değişken, sayfa kendi temasını üstüne yazabilir. */
+.scm {
+  --surface: #ffffff; --panel: #f7f8f9; --ink: #191919; --muted: #5f6670; --line: #dfe3e8;
+  --today: #257de0; --after: #f47230; --closed: #dc3c3d; --press: #1b64be; --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: grid; grid-template-columns: 350px minmax(0, 1fr); height: 100%;
+  background: var(--panel); color: var(--ink); font: 13px/1.5 var(--font);
+}
+.scm-map { height: 100%; min-height: 320px; background: var(--panel); }
+.scm-panel { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; border-right: 1px solid var(--line); }
+.scm-panel section { display: flex; flex-direction: column; gap: 8px; }
+.scm p { margin: 0; }
+
+/* Sayfanın içinde: harita üstte, panel altta üç sütun */
+.scm--page { display: flex; flex-direction: column; height: auto; }
+.scm--page .scm-map { order: -1; height: 520px; }
+.scm--page .scm-panel { overflow: visible; border-right: 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 20px 28px; }
+
+.scm button, .scm select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+.scm button:hover:not(:disabled) { border-color: var(--muted); }
+.scm button:disabled { opacity: 0.45; cursor: default; }
+.scm :focus-visible { outline: 2px solid var(--today); outline-offset: 1px; }
+.scm-seg { display: flex; }
+.scm-seg button { flex: 1; border-radius: 0; margin-left: -1px; }
+.scm-seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.scm-seg button:last-child { border-radius: 0 6px 6px 0; }
+.scm button[aria-pressed="true"] { background: var(--press); border-color: var(--press); color: #fff; }
+.scm-row { display: flex; align-items: center; gap: 8px; }
+.scm-row input[type="range"] { flex: 1; min-width: 80px; accent-color: var(--today); }
+.scm-row select { flex: 1; min-width: 0; }
+.scm-row output { min-width: 92px; text-align: right; font-variant-numeric: tabular-nums; }
+
+.scm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.scm .scm-chip { border-color: var(--closed); border-style: dashed; }
+.scm-big { font-size: 34px; font-weight: 650; line-height: 1.1; letter-spacing: -0.02em; }
+.scm-bad { color: var(--closed); }
+.scm-dim { color: var(--muted); font-size: 12px; }
+.scm table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.scm th { font-weight: 500; color: var(--muted); font-size: 12px; }
+.scm th, .scm td { text-align: right; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.scm th:first-child, .scm td:first-child { text-align: left; }
+
+.scm ol { margin: 0; padding: 0; list-style: none; counter-reset: r; }
+.scm li button { width: 100%; display: flex; gap: 8px; border: 0; background: none; padding: 4px 6px; text-align: left; counter-increment: r; }
+.scm li button::before { content: counter(r); min-width: 18px; color: var(--muted); }
+.scm li button:hover { background: var(--surface); }
+.scm li span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scm li span:last-child { font-variant-numeric: tabular-nums; }
+.scm li button[aria-pressed="true"] { background: none; color: var(--closed); }
+
+.scm-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; }
+.scm-legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; box-sizing: border-box; }
+.scm-key-today::before { background: var(--today); }
+.scm-key-after::before { background: color-mix(in srgb, var(--after) 28%, transparent); border: 1.5px solid var(--after); }
+.scm-key-closed::before { border: 2px dashed var(--closed); }
+
+.scm .leaflet-container { font: inherit; }
+.scm .leaflet-tooltip { background: var(--surface); color: var(--ink); border-color: var(--line); }
+.scm .leaflet-control-attribution { font-size: 10px; }
+
+@media (max-width: 760px) {
+  .scm:not(.scm--page) { display: flex; flex-direction: column; height: auto; }
+  .scm:not(.scm--page) .scm-map { order: -1; height: 58vh; }
+  .scm:not(.scm--page) .scm-panel { overflow: visible; border-right: 0; }
+  .scm--page .scm-map { height: 400px; }
+}
