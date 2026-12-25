@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ╔══════════════════════════════════════════════════════════════════════╗
 # ║   Smart City Traffic Analysis — AWS EC2 Kurulum & Çalıştırma      ║
-# ║   Ubuntu 22.04 LTS üzerinde test edilmiştir                        ║
+# ║   v1 Ubuntu 22.04 üzerinde denendi, v2 henüz sunucuda denenmedi    ║
 # ║                                                                      ║
 # ║   Kullanım:                                                          ║
 # ║     chmod +x setup_and_run.sh                                        ║
@@ -16,7 +16,8 @@ set -euo pipefail   # hata olursa dur, tanımsız değişkende dur
 REPO_URL="https://github.com/Byomer1021/smart-city-traffic-analysis.git"
 REPO_DIR="smart-city-traffic-analysis"
 YEAR=2023
-MONTHS=4          # 1-12 arası; kaç aylık veri indirilsin
+MONTHS=12         # 1-12 arası; yayınlanan sayılar 12 ayın tamamından
+KINDS="yellow green fhvhv"   # sarı taksi, yeşil taksi, Uber ve Lyft. Üçü birden 6,1 GB
 CITY="nyc"
 TOP_K=5
 LOG_FILE="run_$(date +%Y%m%d_%H%M%S).log"
@@ -58,7 +59,7 @@ echo ""
 # ══════════════════════════════════════════════════════════════════════
 # ADIM 1 — SUNUCU HAZIRLIK
 # ══════════════════════════════════════════════════════════════════════
-step "1/8 — Sistem Paketleri Kurulumu"
+step "1/7 — Sistem Paketleri Kurulumu"
 timer_start
 
 log "apt güncelleniyor..."
@@ -80,7 +81,7 @@ timer_end
 # ══════════════════════════════════════════════════════════════════════
 # ADIM 2 — REPO + PYTHON ORTAMI
 # ══════════════════════════════════════════════════════════════════════
-step "2/8 — Repo & Python Ortamı"
+step "2/7 — Repo & Python Ortamı"
 timer_start
 
 if [ -d "$REPO_DIR" ]; then
@@ -99,7 +100,6 @@ log "Paketler kuruluyor (requirements.txt)..."
 source .venv/bin/activate
 pip install --upgrade pip -q
 pip install -r requirements.txt -q
-pip install pyarrow geopandas -q
 
 ok "Python ortamı hazır."
 python3 --version
@@ -109,31 +109,30 @@ timer_end
 # ══════════════════════════════════════════════════════════════════════
 # ADIM 3 — NYC VERİSİ İNDİR
 # ══════════════════════════════════════════════════════════════════════
-step "3/8 — NYC Parquet Verisi İndirme ($MONTHS ay)"
+step "3/7 — NYC Verisi İndirme ($KINDS, $MONTHS ay)"
 timer_start
 
 mkdir -p data/nyc
 
 BASE_URL="https://d37ci6vzurychx.cloudfront.net/trip-data"
 
-for m in $(seq -w 1 "$MONTHS"); do
-  FNAME="yellow_tripdata_${YEAR}-${m}.parquet"
-  DEST="data/nyc/$FNAME"
+for kind in $KINDS; do
+  for m in $(seq -w 1 "$MONTHS"); do
+    FNAME="${kind}_tripdata_${YEAR}-${m}.parquet"
+    DEST="data/nyc/$FNAME"
 
-  if [ -f "$DEST" ]; then
-    warn "$FNAME zaten mevcut, atlanıyor."
-    continue
-  fi
+    if [ -f "$DEST" ]; then
+      warn "$FNAME zaten mevcut, atlanıyor."
+      continue
+    fi
 
-  log "İndiriliyor: $FNAME"
-  curl -L --progress-bar \
-       --retry 3 \
-       --retry-delay 5 \
-       "$BASE_URL/$FNAME" \
-       -o "$DEST" || die "$FNAME indirilemedi."
-
-  SIZE=$(du -h "$DEST" | cut -f1)
-  ok "$FNAME indirildi ($SIZE)"
+    log "İndiriliyor: $FNAME"
+    # Yarıda kalan indirme tam dosya sanılmasın diye önce .part adıyla iner.
+    curl -fL --progress-bar --retry 3 --retry-delay 5 "$BASE_URL/$FNAME" -o "$DEST.part" \
+      || die "$FNAME indirilemedi."
+    mv "$DEST.part" "$DEST"
+    ok "$FNAME indirildi ($(du -h "$DEST" | cut -f1))"
+  done
 done
 
 # Zone lookup tablosu
@@ -151,13 +150,14 @@ timer_end
 # ══════════════════════════════════════════════════════════════════════
 # ADIM 4 — ZONE COORDİNAT (CENTROID) ÜRETİMİ
 # ══════════════════════════════════════════════════════════════════════
-step "4/8 — Zone Centroid Üretimi"
+step "4/7 — Zone Centroid Üretimi"
 timer_start
 
 if [ -f "data/nyc/nyc_zone_centroids.csv" ]; then
   warn "Centroid dosyası zaten mevcut, atlanıyor."
 else
   log "Shapefile indiriliyor ve centroid hesaplanıyor..."
+  pip install geopandas -q
   python3 local_pipeline/build_nyc_centroids.py --download \
     || die "build_nyc_centroids.py başarısız oldu."
   ok "Centroid CSV oluşturuldu: data/nyc/nyc_zone_centroids.csv"
@@ -168,103 +168,47 @@ log "Toplam zone: $((ZONE_COUNT - 1))"
 timer_end
 
 # ══════════════════════════════════════════════════════════════════════
-# ADIM 5 — VERİ DÖNÜŞÜMÜ (TLC → Pipeline Formatı)
+# ADIM 5 — SAAT KIRILIMLI TABLOLAR
 # ══════════════════════════════════════════════════════════════════════
-step "5/8 — TLC → Pipeline Format Dönüşümü"
+step "5/7 — Ham Dosyalardan Tablo"
 timer_start
 
-mkdir -p data/nyc/formatted
+TABLE="data/nyc/by_hour_${YEAR}.parquet"
+YELLOW_TABLE="data/nyc/by_hour_${YEAR}_yellow.parquet"
+INPUTS=()
+for kind in $KINDS; do INPUTS+=("data/nyc/${kind}_tripdata_${YEAR}-*.parquet"); done
 
-for m in $(seq -w 1 "$MONTHS"); do
-  INPUT="data/nyc/yellow_tripdata_${YEAR}-${m}.parquet"
-  OUTPUT="data/nyc/formatted/nyc_trips_${YEAR}_${m}.parquet"
-  MAPPING="config/sample_mapping_nyc_tlc.json"
-
-  if [ -f "$OUTPUT" ]; then
-    warn "$(basename $OUTPUT) zaten mevcut, atlanıyor."
-    continue
-  fi
-
-  log "Dönüştürülüyor: $(basename $INPUT)"
-  python3 local_pipeline/convert_data.py \
-    --input  "$INPUT" \
-    --output "$OUTPUT" \
-    --mapping "$MAPPING" \
-    || die "convert_data.py başarısız: $INPUT"
-
-  ok "$(basename $OUTPUT) oluşturuldu."
-done
-
+python3 local_pipeline/build_table.py --input "${INPUTS[@]}" --output "$TABLE" \
+  || die "build_table.py başarısız oldu."
+python3 local_pipeline/build_table.py --input "data/nyc/yellow_tripdata_${YEAR}-*.parquet" --output "$YELLOW_TABLE" \
+  || die "build_table.py (sarı taksi) başarısız oldu."
 timer_end
 
 # ══════════════════════════════════════════════════════════════════════
-# ADIM 6 — AYLIK DOSYALARI BİRLEŞTİR
+# ADIM 6 — ANALİZ VE BULGULARIN SINANMASI
 # ══════════════════════════════════════════════════════════════════════
-step "6/8 — Aylık Dosyaları Birleştir"
+step "6/7 — Analiz"
 timer_start
 
-MERGED="data/nyc/formatted/nyc_trips_${YEAR}_all.parquet"
+# Sonuç klasörü şehir anahtarı değil, şehrin adıdır: nyc → results/new_york_city
+RESULTS=$(python3 -c "
+from config.city_config import get_city_config
+from local_pipeline.traffic_analysis_generic import slugify
+print('results/' + slugify(get_city_config('$CITY').name))")
 
-if [ -f "$MERGED" ]; then
-  warn "Birleşik dosya zaten mevcut: $MERGED"
-else
-  log "$MONTHS aylık dosya birleştiriliyor..."
-  python3 local_pipeline/merge_months.py \
-    --input-glob "data/nyc/formatted/nyc_trips_${YEAR}_*.parquet" \
-    --output "$MERGED" \
-    || die "merge_months.py başarısız oldu."
-
-  SIZE=$(du -h "$MERGED" | cut -f1)
-  ok "Birleşik dosya oluşturuldu: $MERGED ($SIZE)"
-fi
-
-# Satır sayısı kontrol
-ROW_COUNT=$(python3 -c "
-import pandas as pd
-df = pd.read_parquet('$MERGED', columns=['PULocationID'])
-print(f'{len(df):,}')
-")
-log "Toplam satır: $ROW_COUNT"
-timer_end
-
-# ══════════════════════════════════════════════════════════════════════
-# ADIM 7 — ANALİZ ÇALIŞTIR
-# ══════════════════════════════════════════════════════════════════════
-step "7/8 — Trafik Analizi Çalıştır"
-timer_start
-
-log "PageRank + Topluluk Tespiti + Simülasyon başlıyor..."
-log "Bu adım büyük veriyle 10-30 dk sürebilir..."
-
-python3 local_pipeline/traffic_analysis_generic.py \
-  --city   "$CITY" \
-  --data   "$MERGED" \
-  --top-k  "$TOP_K" \
+python3 local_pipeline/traffic_analysis_generic.py --city "$CITY" --data "$TABLE" --top-k "$TOP_K" \
   || die "traffic_analysis_generic.py başarısız oldu."
-
-ok "Analiz tamamlandı."
-log "Sonuçlar: results/${CITY}/"
-ls -lh results/${CITY}/*.png 2>/dev/null || warn "PNG bulunamadı."
+python3 local_pipeline/findings.py --city "$CITY" --data "$TABLE" --part "$YELLOW_TABLE" --part-name "yalnız sarı taksi" \
+  || die "findings.py başarısız oldu."
 timer_end
 
 # ══════════════════════════════════════════════════════════════════════
-# ADIM 8 — HARİTA JSON ÜRETİMİ
+# ADIM 7 — HARİTA VERİSİ
 # ══════════════════════════════════════════════════════════════════════
-step "8/8 — İnteraktif Harita Verisi Üret"
+step "7/7 — İnteraktif Harita Verisi"
 timer_start
-
-log "map_data.json oluşturuluyor..."
-python3 local_pipeline/export_map_data.py \
-  --city  "$CITY" \
-  --data  "$MERGED" \
+python3 local_pipeline/export_map_data.py --city "$CITY" --data "$TABLE" \
   || die "export_map_data.py başarısız oldu."
-
-MAP_JSON="results/${CITY}/map_data.json"
-if [ -f "$MAP_JSON" ]; then
-  SIZE=$(du -h "$MAP_JSON" | cut -f1)
-  ok "Harita verisi hazır: $MAP_JSON ($SIZE)"
-fi
-
 timer_end
 
 # ══════════════════════════════════════════════════════════════════════
@@ -278,18 +222,18 @@ echo "╚═══════════════════════�
 echo -e "${NC}"
 
 echo -e "${BOLD}Sonuçlar:${NC}"
-echo "  📊 Görseller  : results/${CITY}/"
-echo "  🗺️  Harita JSON: results/${CITY}/map_data.json"
+echo "  📊 Görseller  : $RESULTS/"
+echo "  🔎 Bulgular   : $RESULTS/findings.json"
+echo "  🗺️  Harita JSON: $RESULTS/map_data.json"
 echo "  📋 Log        : $LOG_FILE"
 echo ""
 
 echo -e "${BOLD}Oluşturulan dosyalar:${NC}"
-find results/${CITY} -type f | sort | while read f; do
-  SIZE=$(du -h "$f" | cut -f1)
-  echo "  $(basename $f) — $SIZE"
+find "$RESULTS" -type f | sort | while read -r f; do
+  echo "  $(basename "$f") ($(du -h "$f" | cut -f1))"
 done
 
 echo ""
 echo -e "${YELLOW}Sonraki adım — Dosyaları S3'e yükle:${NC}"
-echo "  aws s3 cp results/${CITY}/ s3://BUCKET_ADIN/results/${CITY}/ --recursive"
-echo "  aws s3 cp data/nyc/formatted/${MERGED##*/} s3://BUCKET_ADIN/data/"
+echo "  aws s3 cp $RESULTS/ s3://BUCKET_ADIN/$RESULTS/ --recursive"
+echo "  aws s3 cp $TABLE s3://BUCKET_ADIN/data/"

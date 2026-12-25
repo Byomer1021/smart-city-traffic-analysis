@@ -1,33 +1,19 @@
-# ═══════════════════════════════════════════
-# Lokal Pipeline Bağımlılıkları (pip install)
-# ═══════════════════════════════════════════
-pandas>=1.5.0
-numpy>=1.23.0
-networkx>=3.0
-matplotlib>=3.6.0
-seaborn>=0.12.0
-scipy>=1.10.0
+# Analiz, harita verisi ve testler: pip install -r requirements.txt
+pandas>=2.1          # tablonun satır sayıları Parquet dosyasına DataFrame.attrs ile yazılıyor
+numpy>=1.26
+scipy>=1.11
+networkx>=3.2
+scikit-learn>=1.3    # yalnız toplulukların kararlılığını ölçmek için (ARI)
+pyarrow>=14
+matplotlib>=3.8
+seaborn>=0.13
+pyshp>=2.3          # ilçe haritasının çokgenleri (data/nyc/taxi_zones.zip)
+pytest>=8
 
-# Parquet okuma (NYC gercek-veri akisi icin ZORUNLU)
-pyarrow>=12.0.0
+# Yalnız bölge geometrisini baştan üretmek isteyene. İki betiğin çıktısı da depoda.
+# geopandas          # local_pipeline/build_nyc_centroids.py
+# shapely            # local_pipeline/build_nyc_neighbors.py
 
-# NYC shapefile centroid üretimi (opsiyonel)
-# geopandas>=0.14.0
-
-
-# ═══════════════════════════════════════════
-# GNN Eklentisi (gnn_node2vec.py / gnn_visualize.py)
-# ═══════════════════════════════════════════
-node2vec>=0.4.6
-gensim>=4.3.0
-scikit-learn>=1.3.0
-
-# ═══════════════════════════════════════════
-# Spark Pipeline Bağımlılıkları (küme üzerinde)
-# ═══════════════════════════════════════════
-# pyspark>=3.5.0
-# graphframes>=0.6
-
-# NOT: Spark bağımlılıkları küme üzerinde yüklüdür.
-# GraphFrames, spark-submit --packages ile eklenir:
-#   --packages graphframes:graphframes:0.8.3-spark3.5-s_2.12
+# Yalnız Spark yolu ve onun testi için, Java 17 de ister.
+# setuptools: PySpark 3.5 hâlâ distutils arıyor, Python 3.12'de o artık yok.
+# "pyspark>=3.5,<4" setuptools
